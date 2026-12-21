@@ -2,6 +2,7 @@
 
 chmod -R 777 .build 2>/dev/null
 rm -rf .build 2>/dev/null
+set -e
 
 if [ -z "$GOPATH" ]; then
     GOPATH=$(go env GOPATH)
