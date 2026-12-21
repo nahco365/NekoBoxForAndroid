@@ -1,6 +1,7 @@
 #!/bin/bash
 
 set -e
+set -o pipefail
 
 DIR=app/src/main/assets/sing-box
 rm -rf $DIR
@@ -8,7 +9,11 @@ mkdir -p $DIR
 cd $DIR
 
 get_latest_release() {
-  curl --silent "https://api.github.com/repos/$1/releases/latest" | # Get latest release from GitHub api
+  local headers=()
+  if [ -n "${GITHUB_TOKEN:-}" ]; then
+    headers=(-H "Authorization: Bearer $GITHUB_TOKEN")
+  fi
+  curl -fLSs "${headers[@]}" "https://api.github.com/repos/$1/releases/latest" | # Get latest release from GitHub api
     grep '"tag_name":' |                                            # Get tag line
     sed -E 's/.*"([^"]+)".*/\1/'                                    # Pluck JSON value
 }
