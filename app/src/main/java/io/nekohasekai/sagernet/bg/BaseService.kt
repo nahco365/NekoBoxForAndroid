@@ -145,7 +145,7 @@ class BaseService {
                 error("core not started")
             }
             try {
-                // libneko's RTT check makes two requests under one deadline.
+                // Allow slow proxy setup while the sing-box probe returns as soon as it completes.
                 return Libcore.urlTest(
                     data!!.proxy!!.box, DataStore.connectionTestURL, 10000
                 )
