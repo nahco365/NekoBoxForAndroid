@@ -145,8 +145,9 @@ class BaseService {
                 error("core not started")
             }
             try {
+                // libneko's RTT check makes two requests under one deadline.
                 return Libcore.urlTest(
-                    data!!.proxy!!.box, DataStore.connectionTestURL, 3000
+                    data!!.proxy!!.box, DataStore.connectionTestURL, 10000
                 )
             } catch (e: Exception) {
                 error(Protocols.genFriendlyMsg(e.readableMessage))
