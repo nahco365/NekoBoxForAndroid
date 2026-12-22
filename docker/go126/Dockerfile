@@ -1,8 +1,7 @@
 ARG UBUNTU_IMAGE=ubuntu:latest
 FROM ${UBUNTU_IMAGE}
 
-# The MatsuriDayo gomobile fork still needs gotypesalias=0, removed in Go 1.27.
-# Keep this on the tested Go 1.26 patch release until gomobile is updated.
+# Pinned upstream Go Mobile supports go/types.Alias without gotypesalias=0.
 ARG GO_VERSION=1.26.12
 ARG GO_SHA256=625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f
 ARG CMDLINE_TOOLS_ZIP=commandlinetools-linux-11076708_latest.zip
@@ -39,7 +38,7 @@ RUN mkdir -p "${ANDROID_HOME}/cmdline-tools" \
 # gomobile bind -androidapi 23 also needs that platform's android.jar.
 RUN env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY sdkmanager ${SDKMANAGER_PROXY_ARGS} "platforms;android-23"
 
-# gomobile-matsuri is installed under GOPATH/bin by libcore/init.sh.
+# Pinned upstream gomobile and gobind are installed under GOPATH/bin.
 ENV GOPATH=/opt/gopath \
     PATH=/opt/gopath/bin:${PATH}
 

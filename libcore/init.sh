@@ -13,7 +13,7 @@ if [ -z "$GOPATH" ]; then
     GOPATH=$(go env GOPATH)
 fi
 
-# Keep the source checkout because go.mod replaces golang.org/x/mobile with it.
+# Keep the pinned upstream checkout because go.mod replaces golang.org/x/mobile with it.
 if [ ! -d gomobile ]; then
     git clone --no-checkout "$REPOSITORY_GOMOBILE" gomobile
 fi
@@ -22,17 +22,7 @@ git remote set-url origin "$REPOSITORY_GOMOBILE"
 git fetch origin "$COMMIT_GOMOBILE"
 git checkout "$COMMIT_GOMOBILE"
 
-# Install the matching gomobile tools once per GOPATH.
-if [ ! -f "$GOPATH/bin/gomobile-matsuri" ]; then
-    pushd cmd/gomobile
-    go install -v
-    popd
-    pushd cmd/gobind
-    go install -v
-    popd
-    mv "$GOPATH/bin/gomobile" "$GOPATH/bin/gomobile-matsuri"
-    mv "$GOPATH/bin/gobind" "$GOPATH/bin/gobind-matsuri"
-fi
+# Build both tools from the same pinned source revision. Do not run gomobile
+# init here: its @latest gobind install would break this version pairing.
+go install ./cmd/gomobile ./cmd/gobind
 popd
-
-GOBIND="$GOPATH/bin/gobind-matsuri" "$GOPATH/bin/gomobile-matsuri" init

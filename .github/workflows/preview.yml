@@ -24,7 +24,7 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/setup-go@v5
         with:
-          go-version: '1.26.12'
+          go-version: '1.27.5'
           cache-dependency-path: libcore/go.sum
       - name: Set up Android SDK
         if: steps.cache.outputs.cache-hit != 'true'

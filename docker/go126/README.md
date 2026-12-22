@@ -1,5 +1,7 @@
 # Go 1.26 Android 容器构建
 
+Historical Go 1.26 build baseline. The active build uses Go 1.27.5 and the pinned upstream gomobile/gobind pair; see [Go 1.27](../go127/README.md).
+
 此镜像基于编译机已有的 `ubuntu:latest`（本次为 Ubuntu 26.04），在镜像内安装 Go 1.26.12、JDK 17、Android SDK 37.0 与 23、Build Tools 36.1.0 和 NDK 29.0.14206865。Android 23 平台供 `gomobile bind -androidapi 23` 使用；Android 37.0 平台供 Gradle 编译使用。编译机无需安装或更换这些工具。当前 Dockerfile 下载的是 Linux x86-64 的 Go 包，编译机也必须是 x86-64。
 
 ## 构建镜像
@@ -36,10 +38,10 @@ sudo docker run --rm --network host \
 
 ## 本次遇到的问题
 
-- 旧版 `gomobile` 使用的 `gotypesalias=0` 在 Go 1.27 已移除；镜像和 CI 固定为 Go 1.26.12。不要只改 `go.mod` 的版本号。
+- 此目录保留 Go 1.26.12 镜像以复现旧基线；当前 CI 使用 Go 1.27.5。旧版 `gomobile` 使用的 `gotypesalias=0` 在 Go 1.27 已移除。
 - 宿主机的 Java 版本不适合当前 Gradle 基线；镜像安装 JDK 17，构建过程不依赖宿主机 Java。
-- `gomobile-matsuri` 安装在 `GOPATH/bin`；Dockerfile 已将该目录加入 `PATH`。
+- 官方 `gomobile` 和 `gobind` 安装在 `GOPATH/bin`；Dockerfile 已将该目录加入 `PATH`。
 - Windows 检出的 shell 脚本可能是 CRLF；`nb4a-build` 只在容器内将脚本转为 LF，不修改宿主机源码。
 - 编译机的 SOCKS5 代理在 `1080` 端口；`--network host` 让容器访问 `127.0.0.1:1080`，`SOCKS_PROXY_HOST` 同时为 Gradle 配置代理。
 - 一次性容器默认每次产生不同的 Debug 签名，相同包名的 APK 无法直接覆盖安装。示例通过 `debug-signing` 挂载固定签名；首次从旧测试包迁移时可使用新的测试包名。
-- sing-box 1.14.10 要求 Go 1.26；`libcore/go.mod` 及容器镜像都固定为 Go 1.26.12。Android 工程已升级到 SDK 37、Build Tools 36.1.0 和 NDK 29.0.14206865，容器内的 `local.properties` 也须指向同一 NDK。
+- sing-box 1.14.10 至少要求 Go 1.26；当前 `libcore/go.mod` 使用 Go 1.27。Android 工程使用 SDK 37、Build Tools 36.1.0 和 NDK 29.0.14206865，容器内的 `local.properties` 也须指向同一 NDK。
