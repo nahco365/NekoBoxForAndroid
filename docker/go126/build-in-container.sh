@@ -3,8 +3,8 @@ set -euo pipefail
 
 mode=${1:-all}
 case "$mode" in
-  core|apk|all) ;;
-  *) echo "Usage: $0 [core|apk|all]" >&2; exit 2 ;;
+  core|apk|all|tidy) ;;
+  *) echo "Usage: $0 [core|apk|all|tidy]" >&2; exit 2 ;;
 esac
 
 tar -xzf /tmp/source.tar.gz -C /workspace
@@ -20,6 +20,11 @@ if [[ -n ${TEST_PACKAGE_SUFFIX:-} ]]; then
   sed -i "s/applicationIdSuffix = \"debug\"/applicationIdSuffix = \"debug.${TEST_PACKAGE_SUFFIX}\"/" buildSrc/src/main/kotlin/Helpers.kt
 fi
 
+if [[ $mode == tidy ]]; then
+  (cd libcore && ./init.sh && go mod tidy)
+  cp libcore/go.mod libcore/go.sum /out/
+fi
+
 if [[ $mode == core || $mode == all ]]; then
   (cd libcore && ./init.sh)
   bash buildScript/lib/core/build.sh
@@ -31,7 +36,7 @@ if [[ $mode == apk || $mode == all ]]; then
   if [[ $mode == apk ]]; then
     cp /out/libcore.aar app/libs/libcore.aar
   fi
-  printf 'sdk.dir=%s\nndk.dir=%s\n' "$ANDROID_HOME" "$ANDROID_HOME/ndk/25.0.8775105" > local.properties
+  printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
   if [[ -n ${SOCKS_PROXY_HOST:-} ]]; then
     export GRADLE_OPTS="${GRADLE_OPTS:-} -DsocksProxyHost=${SOCKS_PROXY_HOST} -DsocksProxyPort=${SOCKS_PROXY_PORT:-1080}"
   fi

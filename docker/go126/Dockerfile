@@ -7,7 +7,7 @@ ARG GO_VERSION=1.26.12
 ARG GO_SHA256=625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f
 ARG CMDLINE_TOOLS_ZIP=commandlinetools-linux-11076708_latest.zip
 
-# Gradle 8.10.2 / AGP 8.8.1 are built here with JDK 17, not host Java.
+# Gradle 9.8.1 / AGP 9.3.0 use JDK 17 in the container.
 ENV DEBIAN_FRONTEND=noninteractive \
     JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 \
     ANDROID_HOME=/opt/android-sdk \
@@ -25,13 +25,19 @@ RUN curl -fL "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" -o /tmp/go.t
     && tar -C /usr/local -xzf /tmp/go.tar.gz \
     && rm /tmp/go.tar.gz
 
+ARG SDKMANAGER_PROXY_ARGS=""
+# sdkmanager is Java-based and cannot parse socks5h:// in HTTP_PROXY.
+# Pass --proxy=socks arguments to it while keeping the curl proxy for downloads.
 RUN mkdir -p "${ANDROID_HOME}/cmdline-tools" \
     && curl -fL "https://dl.google.com/android/repository/${CMDLINE_TOOLS_ZIP}" -o /tmp/cmdline-tools.zip \
     && unzip -q /tmp/cmdline-tools.zip -d "${ANDROID_HOME}/cmdline-tools" \
     && mv "${ANDROID_HOME}/cmdline-tools/cmdline-tools" "${ANDROID_HOME}/cmdline-tools/latest" \
     && rm /tmp/cmdline-tools.zip \
-    && yes | sdkmanager --licenses >/dev/null \
-    && sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.1" "ndk;25.0.8775105"
+    && yes | env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY sdkmanager ${SDKMANAGER_PROXY_ARGS} --licenses >/dev/null \
+    && env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY sdkmanager ${SDKMANAGER_PROXY_ARGS} "platform-tools" "platforms;android-37.0" "build-tools;36.1.0" "ndk;29.0.14206865"
+
+# gomobile bind -androidapi 23 also needs that platform's android.jar.
+RUN env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY sdkmanager ${SDKMANAGER_PROXY_ARGS} "platforms;android-23"
 
 # gomobile-matsuri is installed under GOPATH/bin by libcore/init.sh.
 ENV GOPATH=/opt/gopath \

@@ -29,9 +29,9 @@ jobs:
       - name: Set up Android SDK
         if: steps.cache.outputs.cache-hit != 'true'
         uses: android-actions/setup-android@v4.0.1
-      - name: Install Android NDK
+      - name: Install Android native tools
         if: steps.cache.outputs.cache-hit != 'true'
-        run: sdkmanager 'ndk;29.0.14206865'
+        run: sdkmanager 'ndk;29.0.14206865' 'platforms;android-23'
       - name: Native Build
         if: steps.cache.outputs.cache-hit != 'true'
         run: ./run lib core

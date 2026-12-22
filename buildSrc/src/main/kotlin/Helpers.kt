@@ -29,6 +29,7 @@ fun Project.requireLocalProperties(): Properties {
 fun Project.setupCommon() {
     android.apply {
         buildToolsVersion = "36.1.0"
+        ndkVersion = "29.0.14206865"
         compileSdk {
             version = release(37)
         }

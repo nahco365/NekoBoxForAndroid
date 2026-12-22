@@ -1,7 +1,7 @@
 From 35d8dd44ebf7519405f320eed9c798bcb1579e94 Mon Sep 17 00:00:00 2001
 From: honglei <jhonglei@gmail.com>
 Date: Mon, 19 Oct 2026 17:14:55 +0800
-Subject: [PATCH 5/5] build: identify Neko core as 1.14.3-neko-1
+Subject: [PATCH 5/5] build: identify Neko core as 1.14.10-neko-1
 
 ---
  constant/version.go | 2 +-
@@ -15,4 +15,4 @@ index 5a816a733..80fe387e7 100644
  package constant
  
 -var Version = "unknown"
-+var Version = "1.14.3-neko-1"
++var Version = "1.14.10-neko-1"
