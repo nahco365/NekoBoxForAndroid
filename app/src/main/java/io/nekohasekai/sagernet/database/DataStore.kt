@@ -28,6 +28,9 @@ object DataStore : OnPreferenceDataStoreChangeListener {
         if (oldTrafficSniffing !in 0..1) {
             trafficSniffing = if (oldTrafficSniffing > 0) 1 else 0
         }
+        if (configurationStore.getString(Key.CONNECTION_TEST_URL) == "http://cp.cloudflare.com/") {
+            connectionTestURL = CONNECTION_TEST_URL
+        }
     }
 
     // share service state in main & bg process
