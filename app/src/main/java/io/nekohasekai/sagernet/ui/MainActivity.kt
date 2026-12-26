@@ -10,10 +10,13 @@ import android.os.Bundle
 import android.os.RemoteException
 import android.view.KeyEvent
 import android.view.MenuItem
+import android.view.View
 import androidx.activity.addCallback
 import androidx.annotation.IdRes
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.GravityCompat
+import androidx.drawerlayout.widget.DrawerLayout
 import androidx.preference.PreferenceDataStore
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.navigation.NavigationView
@@ -57,6 +60,7 @@ class MainActivity : ThemedActivity(),
 
     lateinit var binding: LayoutMainBinding
     lateinit var navigation: NavigationView
+    private var pendingNavigationId: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,6 +78,13 @@ class MainActivity : ThemedActivity(),
             binding.drawerLayout.removeView(binding.navView)
         }
         navigation.setNavigationItemSelectedListener(this)
+        binding.drawerLayout.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
+            override fun onDrawerClosed(drawerView: View) {
+                val id = pendingNavigationId ?: return
+                pendingNavigationId = null
+                displayFragmentWithId(id)
+            }
+        })
 
         if (savedInstanceState == null) {
             displayFragmentWithId(R.id.nav_configuration)
@@ -305,9 +316,19 @@ class MainActivity : ThemedActivity(),
     }
 
     override fun onNavigationItemSelected(item: MenuItem): Boolean {
-        if (item.isChecked) binding.drawerLayout.closeDrawers() else {
+        if (item.isChecked) {
+            binding.drawerLayout.closeDrawers()
+            return true
+        }
+        if (item.itemId == R.id.nav_faq || item.itemId == R.id.nav_tuiguang) {
+            binding.drawerLayout.closeDrawers()
             return displayFragmentWithId(item.itemId)
         }
+        if (!binding.drawerLayout.isDrawerOpen(GravityCompat.START)) {
+            return displayFragmentWithId(item.itemId)
+        }
+        pendingNavigationId = item.itemId
+        binding.drawerLayout.closeDrawers()
         return true
     }
 
