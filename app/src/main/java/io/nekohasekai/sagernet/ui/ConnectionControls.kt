@@ -1,7 +1,16 @@
 package io.nekohasekai.sagernet.ui
 
 import android.text.format.Formatter
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -58,6 +67,8 @@ internal class ConnectionState {
     fun test(activity: MainActivity) {
         if (!service.connected || testing) return
         testing = true
+        failed = false
+        latency = null
         probe = activity.lifecycleScope.launch {
             try {
                 latency = withContext(Dispatchers.IO) { activity.urlTest() }
@@ -74,103 +85,130 @@ internal class ConnectionState {
     }
 }
 
+private fun Float.phase(start: Float, end: Float): Float {
+    val t = ((this - start) / (end - start)).coerceIn(0f, 1f)
+    return t * t * (3 - 2 * t)
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun ConnectionControls(state: ConnectionState, toggle: () -> Unit, test: () -> Unit,
-    compact: Boolean = false) {
+internal fun ConnectionControls(state: ConnectionState, toggle: () -> Unit, test: () -> Unit) {
     if (!state.visible) return
     val service = state.service
     val enabled = service.canStop || service == State.Stopped
     val prefix = LocalContext.current.packageName + ":id/"
     val description = stringResource(if (service.canStop) R.string.stop else R.string.connect)
-    if (compact) {
-        val expanded = service.connected && state.expanded || state.testing || state.failed
-        val status = when {
-            state.testing -> "正在测试"
-            state.failed -> "连接失败"
-            state.latency != null -> "${state.latency} ms"
-            service.connected -> "↑ ${Formatter.formatFileSize(LocalContext.current, state.tx)}  ↓ ${Formatter.formatFileSize(LocalContext.current, state.rx)}"
-            else -> ""
-        }
-        Surface(
-            onClick = toggle,
-            enabled = enabled,
-            shape = if (expanded) MaterialTheme.shapes.extraLarge else CircleShape,
-            color = when {
-                state.failed -> Color(0xFFD9434E)
-                service.connected -> Color(0xFF1F9D57)
-                else -> Color(0xFF4D4D52)
-            },
-            contentColor = Color.White,
-            shadowElevation = 8.dp,
-            modifier = Modifier.padding(bottom = 14.dp).width(if (expanded) 242.dp else 56.dp).height(56.dp)
-                .testTag(prefix + "fab").semantics { contentDescription = description; role = Role.Button }
+    val connected = state.service.connected
+    val open = connected && state.expanded
+    val progress by animateFloatAsState(
+        if (open) 1f else 0f,
+        tween(if (open) 600 else 440, easing = LinearEasing), label = "connectionDock"
+    )
+    val spread = progress.phase(.04f, .60f)
+    val drop = progress.phase(.42f, .94f)
+    val pink = Color(0xFFFA7098)
+    // Paint through the system bar inset. Only the controls have a width limit.
+    Box(
+        Modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }
+            .drawBehind {
+                if (spread == 0f) return@drawBehind
+                val radius = 28.dp.toPx()
+                val half = radius + (size.width / 2 - radius) * spread
+                val top = 10.dp.toPx()
+                val bottom = top + 2 * radius
+                val edge = bottom + (size.height - bottom) * drop
+                val corner = CornerRadius(radius)
+                val base = CornerRadius(radius * (1 - drop))
+                val outline = Path().apply {
+                    addRoundRect(RoundRect(
+                        size.width / 2 - half, top, size.width / 2 + half, edge,
+                        corner, corner, base, base
+                    ))
+                }
+                drawPath(outline, lerp(pink, Color(0xFF312B42), progress.phase(.10f, .53f)))
+            }
+            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(
+            Modifier.widthIn(max = 360.dp).fillMaxWidth()
+                .height(76.dp + 48.dp * progress.phase(.03f, .65f)),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(Modifier.fillMaxSize().padding(horizontal = if (expanded) 8.dp else 0.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = if (expanded) Arrangement.SpaceBetween else Arrangement.Center) {
-                if (expanded) {
-                    Row(Modifier.weight(1f).padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (state.testing) CircularProgressIndicator(Modifier.size(14.dp), color = Color.White, strokeWidth = 2.dp)
-                        Text(status, Modifier.padding(start = if (state.testing) 8.dp else 0.dp),
-                            style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.fillMaxWidth().height(76.dp), contentAlignment = Alignment.Center) {
+                if (progress > .42f) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 6.dp)
+                            .graphicsLayer { alpha = progress.phase(.42f, .68f) }
+                            .testTag(prefix + "stats"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        DockSpeed(state.tx, true, Modifier.weight(1f).testTag(prefix + "tx"))
+                        Spacer(Modifier.width(72.dp))
+                        DockSpeed(state.rx, false, Modifier.weight(1f).testTag(prefix + "rx"))
                     }
                 }
-                Crossfade(service.connected, label = "connection") { active ->
-                    Icon(painterResource(if (active) R.drawable.ic_service_active else R.drawable.ic_service_idle),
-                        null, Modifier.size(26.dp))
-                }
-            }
-        }
-    } else {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().semantics { testTagsAsResourceId = true },
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            Surface(onClick = toggle, enabled = enabled,
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
-                contentColor = Color.White,
-                shadowElevation = 5.dp,
-                modifier = Modifier.padding(vertical = 10.dp).size(56.dp).testTag(prefix + "fab")
-                    .semantics { contentDescription = description; role = Role.Button }) {
-                Box(contentAlignment = Alignment.Center) {
-                    Crossfade(service.connected, label = "connection") { active ->
-                        Icon(painterResource(if (active) R.drawable.ic_service_active else R.drawable.ic_service_idle),
-                            null, Modifier.size(26.dp))
-                    }
-                    if (service == State.Connecting || service == State.Stopping) {
-                        CircularProgressIndicator(Modifier.size(48.dp), color = LocalContentColor.current, strokeWidth = 3.dp)
+                Surface(
+                    onClick = toggle, enabled = enabled, shape = CircleShape,
+                    color = pink, contentColor = Color.White,
+                    shadowElevation = 5.dp * (1 - spread),
+                    border = if (spread > 0f) BorderStroke(4.dp * spread, Color.White) else null,
+                    modifier = Modifier.size(56.dp + 10.dp * spread).testTag(prefix + "fab")
+                        .semantics { contentDescription = description; role = Role.Button }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Crossfade(connected, label = "connection") { active ->
+                            Icon(painterResource(if (active) R.drawable.ic_service_busy else R.drawable.ic_service_idle),
+                                null, Modifier.size(26.dp))
+                        }
+                        if (state.service == State.Connecting || state.service == State.Stopping) {
+                            CircularProgressIndicator(Modifier.size(48.dp), color = Color.White, strokeWidth = 3.dp)
+                        }
                     }
                 }
             }
-            AnimatedVisibility(service.connected && state.expanded) {
-                TrafficPanel(state, prefix, test)
+            if (progress > .68f) {
+                DockStatus(state, prefix, open, test, Modifier.graphicsLayer {
+                    alpha = progress.phase(.68f, 1f)
+                    translationY = -12.dp.toPx() * (1 - alpha)
+                })
             }
         }
     }
 }
 
 @Composable
-private fun TrafficPanel(state: ConnectionState, prefix: String, test: () -> Unit) {
-    val context = LocalContext.current
+private fun DockSpeed(rate: Long, upload: Boolean, modifier: Modifier) {
+    val speed = stringResource(R.string.speed, Formatter.formatFileSize(LocalContext.current, rate))
+    Row(modifier, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Text(if (upload) "↑" else "↓", color = if (upload) Color(0xFFFF94B4) else Color(0xFF90E6D0))
+        Spacer(Modifier.width(5.dp))
+        Text(speed, color = Color.White, style = MaterialTheme.typography.labelLarge,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun DockStatus(state: ConnectionState, prefix: String, open: Boolean, test: () -> Unit, modifier: Modifier) {
+    val latency = state.latency
     val status = when {
         state.testing -> stringResource(R.string.connection_test_testing)
-        state.latency != null -> stringResource(R.string.connection_test_probe_result, state.latency!!)
+        state.failed -> stringResource(R.string.connection_test_fail)
+        latency != null -> stringResource(R.string.dock_success)
         else -> stringResource(R.string.vpn_connected)
     }
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth().testTag(prefix + "stats").semantics {
-            if (state.testing) disabled()
-        }) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Text("\u25b2 " + stringResource(R.string.speed, Formatter.formatFileSize(context, state.tx)),
-                    Modifier.testTag(prefix + "tx"), style = MaterialTheme.typography.labelLarge)
-                Text("\u25bc " + stringResource(R.string.speed, Formatter.formatFileSize(context, state.rx)),
-                    Modifier.testTag(prefix + "rx"), style = MaterialTheme.typography.labelLarge)
-            }
-            TextButton(onClick = test, enabled = !state.testing,
-                modifier = Modifier.fillMaxWidth().testTag(prefix + "status")) {
-                Text(status, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        HorizontalDivider(Modifier.width(222.dp), color = Color.White.copy(alpha = .15f))
+        TextButton(onClick = test, enabled = open && !state.testing,
+            modifier = Modifier.fillMaxWidth().testTag(prefix + "status")) {
+            Text(status, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false))
+            if (latency != null && !state.testing && !state.failed) {
+                Spacer(Modifier.width(24.dp))
+                Surface(shape = CircleShape, color = Color(0xFF4B445C)) {
+                    Text("$latency ms", Modifier.padding(horizontal = 14.dp, vertical = 3.dp),
+                        color = Color(0xFFFFB3CB), maxLines = 1)
+                }
             }
         }
     }

@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -71,59 +70,65 @@ internal fun CompactProfilesScreen(
     var drawerOpen by remember { mutableStateOf(false) }
     var settingsMenu by remember { mutableStateOf(false) }
     var importDialog by remember { mutableStateOf(false) }
-    var websiteDialog by remember { mutableStateOf(false) }
     var importName by remember { mutableStateOf("") }
     var importUrl by remember { mutableStateOf("") }
     var importWebsite by remember { mutableStateOf("") }
-    var websiteText by remember { mutableStateOf("") }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val currentGroup = model.groups.firstOrNull { it.id == model.currentId }
     val currentSubscription = currentGroup?.subscription
     val currentDelay = currentSubscription?.autoUpdateDelay ?: 1440
     val updateChoices = listOf(0 to "\u5173\u95ed", 360 to "6 \u5c0f\u65f6", 720 to "12 \u5c0f\u65f6", 1440 to "24 \u5c0f\u65f6", 4320 to "3 \u5929", 10080 to "7 \u5929")
-    val compactBackground = Color(0xFF101012)
-    val textPrimary = Color(0xFFF2F2F4)
-    val textSecondary = Color(0xFFCFCFD4)
-    val pink = Color(0xFFFA6F94)
+    val websiteKey = currentGroup?.let { Key.SUBSCRIPTION_WEBSITE_PREFIX + it.id }
+    var website by remember(websiteKey) {
+        mutableStateOf(websiteKey?.let { DataStore.configurationStore.getString(it) }.orEmpty())
+    }
+    val domain = remember(website) { subscriptionWebsite(website)?.host.orEmpty() }
+    var websiteDialog by remember(websiteKey) { mutableStateOf(false) }
+    var websiteText by remember(websiteKey) { mutableStateOf("") }
+    val colors = MaterialTheme.colorScheme
+    val textPrimary = colors.onSurface
+    val textSecondary = colors.onSurfaceVariant
     var listScrolled by remember { mutableStateOf(false) }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = compactBackground,
+        color = colors.surfaceContainerLow,
         contentColor = textPrimary
     ) {
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
-                Box(Modifier.fillMaxWidth().height(92.dp).zIndex(2f)) {
-                    Box(Modifier.matchParentSize().background(
-                        Brush.verticalGradient(listOf(
-                            if (listScrolled) Color(0xFF101012) else Color(0xF509090B),
-                            Color(0x00101012)
-                        ))
-                    ))
+                Box(Modifier.fillMaxWidth().heightIn(min = 72.dp).zIndex(2f)) {
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                        Modifier.fillMaxWidth().background(if (listScrolled) colors.surface else colors.surfaceContainerLow)
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.weight(1f).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Surface(
                                 onClick = { drawerOpen = true; settingsMenu = false },
-                                modifier = Modifier.size(48.dp).shadow(8.dp, CircleShape),
+                                modifier = Modifier.size(48.dp).shadow(2.dp, CircleShape),
                                 shape = CircleShape,
-                                color = Color(0xCC26262B),
-                                contentColor = textPrimary
+                                color = colors.primary,
+                                contentColor = colors.onPrimary
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(painterResource(R.drawable.ic_navigation_menu), "\u6253\u5f00\u8ba2\u9605\u5206\u7ec4", Modifier.size(22.dp))
                                 }
                             }
-                            Column(Modifier.widthIn(max = 190.dp)) {
-                                Text("NekoBox", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                            Column(Modifier.weight(1f)) {
                                 Text(
-                                    currentGroup?.displayName() ?: "\u672a\u9009\u62e9\u8ba2\u9605",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    currentGroup?.displayName().orEmpty(),
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    domain,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = textSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -132,10 +137,10 @@ internal fun CompactProfilesScreen(
                         }
                         Surface(
                             onClick = { settingsMenu = !settingsMenu; drawerOpen = false },
-                            modifier = Modifier.size(48.dp).shadow(8.dp, CircleShape),
+                            modifier = Modifier.size(48.dp).shadow(2.dp, CircleShape),
                             shape = CircleShape,
-                            color = Color(0xCC26262B),
-                            contentColor = textPrimary
+                            color = colors.primary,
+                            contentColor = colors.onPrimary
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(painterResource(R.drawable.ic_action_settings), "\u8ba2\u9605\u8bbe\u7f6e", Modifier.size(21.dp))
@@ -148,7 +153,7 @@ internal fun CompactProfilesScreen(
                 }
             }
             Box(Modifier.align(Alignment.BottomCenter).zIndex(5f)) {
-                controls?.let { ConnectionControls(it, toggle, test, compact = true) }
+                controls?.let { ConnectionControls(it, toggle, test) }
             }
 
             if (settingsMenu) {
@@ -157,12 +162,12 @@ internal fun CompactProfilesScreen(
                     Modifier.align(Alignment.TopEnd).offset(x = (-10).dp, y = 72.dp).width(272.dp)
                         .zIndex(11f).shadow(18.dp, RoundedCornerShape(18.dp)),
                     shape = RoundedCornerShape(18.dp),
-                    color = Color(0xFF232327),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+                    color = colors.surface,
+                    border = BorderStroke(1.dp, colors.outlineVariant)
                 ) {
                     Column(Modifier.padding(vertical = 8.dp)) {
                         Text("\u5f53\u524d\u8ba2\u9605\u81ea\u52a8\u66f4\u65b0", Modifier.padding(start = 16.dp, top = 6.dp, bottom = 6.dp),
-                            style = MaterialTheme.typography.labelSmall, color = Color(0xFF9898A0))
+                            style = MaterialTheme.typography.labelSmall, color = textSecondary)
                         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             updateChoices.take(3).forEach { (minutes, label) ->
                                 FilterChip(
@@ -196,7 +201,7 @@ internal fun CompactProfilesScreen(
                                 )
                             }
                         }
-                        HorizontalDivider(Modifier.padding(vertical = 6.dp), color = Color.White.copy(alpha = 0.08f))
+                        HorizontalDivider(Modifier.padding(vertical = 6.dp), color = colors.outlineVariant)
                         TextButton(onClick = {
                             settingsMenu = false
                             importName = ""
@@ -208,7 +213,7 @@ internal fun CompactProfilesScreen(
                         }
                         TextButton(onClick = {
                             settingsMenu = false
-                            websiteText = DataStore.configurationStore.getString(Key.SUBSCRIPTION_WEBSITE_PREFIX + currentGroup?.id) ?: ""
+                            websiteText = website
                             websiteDialog = true
                         }, modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
                             Text("\u524d\u5f80\u8ba2\u9605\u673a\u573a\u5b98\u7f51", Modifier.fillMaxWidth(), color = textPrimary)
@@ -222,7 +227,7 @@ internal fun CompactProfilesScreen(
                 modifier = Modifier.fillMaxSize().zIndex(20f),
                 enter = fadeIn(), exit = fadeOut()
             ) {
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.58f)).clickable { drawerOpen = false })
+                Box(Modifier.fillMaxSize().background(colors.scrim.copy(alpha = 0.4f)).clickable { drawerOpen = false })
             }
             AnimatedVisibility(
                 visible = drawerOpen,
@@ -233,16 +238,16 @@ internal fun CompactProfilesScreen(
             ) {
                 Surface(
                     Modifier.fillMaxSize().shadow(20.dp),
-                    color = Color(0xFF18181B),
+                    color = colors.surface,
                     contentColor = textPrimary,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f))
+                    border = BorderStroke(1.dp, colors.outlineVariant)
                 ) {
                     Column(Modifier.fillMaxSize()) {
                         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 42.dp, bottom = 16.dp)) {
-                            Text("\u8ba2\u9605\u5206\u7ec4", style = MaterialTheme.typography.headlineSmall, color = Color.White)
-                            Text("\u9009\u62e9\u8981\u5207\u6362\u7684\u673a\u573a", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9898A0))
+                            Text("\u8ba2\u9605\u5206\u7ec4", style = MaterialTheme.typography.headlineSmall, color = textPrimary)
+                            Text("\u9009\u62e9\u8981\u5207\u6362\u7684\u673a\u573a", style = MaterialTheme.typography.bodySmall, color = textSecondary)
                         }
-                        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                        HorizontalDivider(color = colors.outlineVariant)
                         LazyColumn(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             items(model.groups, key = { it.id }) { group ->
                                 val active = group.id == model.currentId
@@ -251,19 +256,19 @@ internal fun CompactProfilesScreen(
                                     onClick = { model.selectGroup(group); drawerOpen = false },
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (active) pink.copy(alpha = 0.16f) else Color.Transparent,
-                                    contentColor = if (active) pink else textPrimary
+                                    color = if (active) colors.primaryContainer else Color.Transparent,
+                                    contentColor = if (active) colors.onPrimaryContainer else textPrimary
                                 ) {
                                     Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(painterResource(R.drawable.ic_baseline_view_list_24), null, Modifier.size(20.dp))
                                         Spacer(Modifier.width(12.dp))
                                         Text(group.displayName(), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(count.toString(), style = MaterialTheme.typography.labelSmall, color = if (active) pink else Color(0xFF9898A0))
+                                        Text(count.toString(), style = MaterialTheme.typography.labelSmall, color = if (active) colors.onPrimaryContainer else textSecondary)
                                     }
                                 }
                             }
                         }
-                        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                        HorizontalDivider(color = colors.outlineVariant)
                         Column(Modifier.padding(12.dp)) {
                             TextButton(onClick = {
                                 drawerOpen = false
@@ -279,7 +284,7 @@ internal fun CompactProfilesScreen(
                                 drawerOpen = false
                                 triggerFullRestart(context)
                             }, modifier = Modifier.fillMaxWidth()) {
-                                Text("\u9000\u51fa\u7cbe\u7b80\u6a21\u5f0f", Modifier.fillMaxWidth(), color = pink)
+                                Text(stringResource(R.string.exit_compact_mode), Modifier.fillMaxWidth(), color = colors.primary)
                             }
                         }
                     }
@@ -310,18 +315,25 @@ internal fun CompactProfilesScreen(
         }) { Text("\u5bfc\u5165") } },
         dismissButton = { TextButton(onClick = { importDialog = false }) { Text("\u53d6\u6d88") } }
     )
-    if (websiteDialog) AlertDialog(
+    val websiteUrl = remember(websiteText) { subscriptionWebsite(websiteText) }
+    if (websiteDialog && websiteKey != null) AlertDialog(
         onDismissRequest = { websiteDialog = false },
         title = { Text("\u8ba2\u9605\u673a\u573a\u5b98\u7f51") },
-        text = { OutlinedTextField(websiteText, { websiteText = it }, label = { Text("\u673a\u573a\u5b98\u7f51\uff08\u53ef\u9009\uff09") }, singleLine = true) },
-        confirmButton = { TextButton(onClick = {
-            val group = model.groups.firstOrNull { it.id == model.currentId }
-            if (group != null && websiteText.isNotBlank()) {
-                DataStore.configurationStore.putString(Key.SUBSCRIPTION_WEBSITE_PREFIX + group.id, websiteText)
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(if (websiteText.startsWith("http")) websiteText else "https://$websiteText")))
-            }
-            websiteDialog = false
-        }) { Text("\u4fdd\u5b58\u5e76\u6253\u5f00") } },
+        text = {
+            OutlinedTextField(websiteText, { websiteText = it },
+                label = { Text("\u673a\u573a\u5b98\u7f51\uff08\u53ef\u9009\uff09") },
+                isError = websiteText.isNotBlank() && websiteUrl == null, singleLine = true)
+        },
+        confirmButton = {
+            TextButton(enabled = websiteText.isBlank() || websiteUrl != null, onClick = {
+                website = websiteText.trim()
+                DataStore.configurationStore.putString(websiteKey, website.ifBlank { null })
+                websiteDialog = false
+                if (websiteUrl != null) {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(websiteUrl.toString())))
+                }
+            }) { Text(if (websiteText.isBlank()) stringResource(android.R.string.ok) else "\u4fdd\u5b58\u5e76\u6253\u5f00") }
+        },
         dismissButton = { TextButton(onClick = { websiteDialog = false }) { Text("\u53d6\u6d88") } }
     )
 }
