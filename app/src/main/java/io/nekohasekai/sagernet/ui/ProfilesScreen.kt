@@ -24,7 +24,10 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
@@ -348,8 +351,10 @@ internal fun ProfilesScreen(model: ProfileCatalog, controls: ConnectionState?, a
     compact: Boolean = false, compactScrolled: (Boolean) -> Unit = {}) {
     val groups = model.groups
     val prefix = LocalContext.current.packageName + ":id/"
+    val colors = MaterialTheme.colorScheme
+    val listBackground = colors.surfaceContainerLow
     Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
-        color = MaterialTheme.colorScheme.surfaceContainerLow) {
+        color = listBackground) {
         if (groups.isEmpty()) {
             Box(contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             return@Surface
@@ -369,23 +374,23 @@ internal fun ProfilesScreen(model: ProfileCatalog, controls: ConnectionState?, a
         }
         Column {
             if (groups.size > 1 && !compact) {
-                val colors = MaterialTheme.colorScheme
                 PrimaryScrollableTabRow(
                     selectedTabIndex = pager.currentPage.coerceIn(groups.indices),
                     modifier = Modifier.fillMaxWidth().testTag(prefix + "group_tab"),
                     edgePadding = 0.dp,
-                    containerColor = colors.surface,
-                    contentColor = colors.onSurface,
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary,
                     divider = {},
                     indicator = {}
                 ) {
                     groups.forEachIndexed { index, group ->
                         val selected = pager.currentPage == index
                         Tab(selected = selected,
-                            modifier = Modifier.clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp))
-                                .background(if (selected) colors.primary else colors.surface),
-                            selectedContentColor = colors.onPrimary,
-                            unselectedContentColor = colors.onSurface,
+                            modifier = (if (selected) Modifier.groupTabCorners(listBackground) else Modifier)
+                                .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                                .background(if (selected) listBackground else colors.primary),
+                            selectedContentColor = colors.onSurface,
+                            unselectedContentColor = colors.onPrimary,
                             onClick = { scope.launch { pager.animateScrollToPage(index) } },
                             text = { Text(group.displayName(), maxLines = 1, overflow = TextOverflow.Ellipsis) })
                     }
@@ -418,6 +423,24 @@ internal fun ProfilesScreen(model: ProfileCatalog, controls: ConnectionState?, a
             }
         }
     }
+}
+
+// Extend the selected tab into the list with two concave corners outside its hit area.
+private fun Modifier.groupTabCorners(background: Color) = zIndex(1f).drawWithCache {
+    val r = 12.dp.toPx()
+    val w = size.width
+    val h = size.height
+    val corners = Path().apply {
+        moveTo(0f, h - r)
+        arcTo(Rect(-2 * r, h - 2 * r, 0f, h), 0f, 90f, false)
+        lineTo(0f, h)
+        close()
+        moveTo(w, h - r)
+        arcTo(Rect(w, h - 2 * r, w + 2 * r, h), 180f, -90f, false)
+        lineTo(w, h)
+        close()
+    }
+    onDrawBehind { drawPath(corners, background) }
 }
 
 @Composable

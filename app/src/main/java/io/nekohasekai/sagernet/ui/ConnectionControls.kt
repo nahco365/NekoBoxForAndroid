@@ -4,14 +4,16 @@ import android.text.format.Formatter
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.*
@@ -107,6 +109,8 @@ internal fun ConnectionControls(state: ConnectionState, toggle: () -> Unit, test
     )
     val spread = progress.phase(.04f, .60f)
     val drop = progress.phase(.42f, .94f)
+    val buttonRadius = 28.dp + 1.dp * spread
+    val gap = 4.dp * spread
     val colors = MaterialTheme.colorScheme
     val panel = colors.primary
     val icon = colors.onPrimary
@@ -128,7 +132,11 @@ internal fun ConnectionControls(state: ConnectionState, toggle: () -> Unit, test
                         corner, corner, base, base
                     ))
                 }
-                drawPath(outline, panel)
+                // Cut the panel itself so the list stays visible through the ring.
+                val hole = Path().apply {
+                    addOval(Rect(Offset(size.width / 2, top + radius), (buttonRadius + gap).toPx()))
+                }
+                drawPath(Path.combine(PathOperation.Difference, outline, hole), panel)
             },
         contentAlignment = Alignment.TopCenter
     ) {
@@ -166,8 +174,7 @@ internal fun ConnectionControls(state: ConnectionState, toggle: () -> Unit, test
                     onClick = toggle, enabled = enabled, shape = CircleShape,
                     color = panel, contentColor = icon,
                     shadowElevation = 5.dp * (1 - spread),
-                    border = if (spread > 0f) BorderStroke(4.dp * spread, icon) else null,
-                    modifier = Modifier.size(56.dp + 10.dp * spread).testTag(prefix + "fab")
+                    modifier = Modifier.size(buttonRadius * 2f).testTag(prefix + "fab")
                         .semantics { contentDescription = description; role = Role.Button }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
