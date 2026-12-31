@@ -10,7 +10,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
       - name: Golang Status
-        run: find buildScript libcore/*.sh | xargs cat | sha1sum > golang_status
+        run: find buildScript libcore/*.sh -type f | sort | xargs cat | sha1sum > golang_status
       - name: Libcore Status
         run: git ls-files libcore | xargs cat | sha1sum > libcore_status
       - name: LibCore Cache
@@ -26,9 +26,6 @@ jobs:
         with:
           go-version: '1.27.5'
           cache-dependency-path: libcore/go.sum
-      - name: Set up Android SDK
-        if: steps.cache.outputs.cache-hit != 'true'
-        uses: android-actions/setup-android@v4.0.1
       - name: Install Android native tools
         if: steps.cache.outputs.cache-hit != 'true'
         run: sdkmanager 'ndk;29.0.14206865' 'platforms;android-23'
@@ -49,7 +46,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Golang Status
-        run: find buildScript libcore/*.sh | xargs cat | sha1sum > golang_status
+        run: find buildScript libcore/*.sh -type f | sort | xargs cat | sha1sum > golang_status
       - name: Libcore Status
         run: git ls-files libcore | xargs cat | sha1sum > libcore_status
       - name: LibCore Cache
@@ -63,8 +60,6 @@ jobs:
         with:
           path: ~/.gradle
           key: gradle-oss-${{ hashFiles('**/*.gradle.kts') }}
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4.0.1
       - name: Install Android build tools
         run: sdkmanager "platforms;android-37.0" "build-tools;36.1.0"
       - name: Gradle Build
