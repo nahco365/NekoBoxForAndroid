@@ -45,7 +45,7 @@ jobs:
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           ./run init action gradle
-          ./gradlew :app:testPreviewDebugUnitTest
+          ./gradlew :app:testOssDebugUnitTest
       - name: Sign and verify OSS release APKs
         env:
           KEYSTORE: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -61,10 +61,17 @@ jobs:
           ./gradlew --no-daemon :app:assembleOssRelease
           mkdir release
           cp COPYING release/GPL-3.0.txt
+          if [[ -f "release-notes/$TAG.md" ]]; then
+            cp "release-notes/$TAG.md" release/notes.md
+          fi
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
             apk=$(find app/build/outputs/apk/oss/release -name "*-$abi-*.apk" -print -quit)
             test -n "$apk"
             "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --print-certs "$apk"
+            "$ANDROID_HOME/build-tools/36.1.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+            grep -Fq "package: name='moe.nb4a'" "$RUNNER_TEMP/badging.txt"
+            grep -Fq "versionName='${TAG#v}'" "$RUNNER_TEMP/badging.txt"
+            unzip -p "$apk" assets/protocols/outbound-usque.json | cmp - app/src/main/assets/protocols/outbound-usque.json
             "$ANDROID_HOME/build-tools/36.1.0/aapt2" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
             grep -Fq '原作者及项目：MatsuriDayo/NekoBoxForAndroid · 当前项目：%1$s' "$RUNNER_TEMP/resources.txt"
             unzip -p "$apk" assets/COPYING | cmp - COPYING
@@ -92,4 +99,10 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           sha256sum -c SHA256SUMS.txt
-          gh release create "$TAG" *.apk SHA256SUMS.txt GPL-3.0.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NekoBox $TAG" --generate-notes
+          notes=notes.md
+          if [[ -f "$notes" ]]; then
+            args=(--notes-file "$notes")
+          else
+            args=(--generate-notes)
+          fi
+          gh release create "$TAG" *.apk SHA256SUMS.txt GPL-3.0.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NekoBox $TAG" --latest "${args[@]}"
