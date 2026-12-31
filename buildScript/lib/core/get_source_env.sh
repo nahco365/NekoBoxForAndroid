@@ -1,5 +1,5 @@
 export REPOSITORY_SING_BOX="https://github.com/SagerNet/sing-box.git"
-export COMMIT_SING_BOX="b6687472371b340a3eb800beeba34d899c5df659"
+export COMMIT_SING_BOX="1914b7044e237153661c19205a4f9f9fc525354d"
 export REPOSITORY_LIBNEKO="https://github.com/MatsuriDayo/libneko.git"
 export COMMIT_LIBNEKO="1c47a3af71990a7b2192e03292b4d246c308ef0b"
 export REPOSITORY_GOMOBILE="https://github.com/golang/mobile.git"

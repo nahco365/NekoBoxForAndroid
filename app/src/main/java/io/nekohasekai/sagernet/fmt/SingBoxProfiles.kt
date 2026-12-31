@@ -4,9 +4,9 @@ import com.google.gson.JsonObject
 
 /** The core keeps endpoints and ordinary outbounds in separate registries. */
 internal object SingBoxProfiles {
-    val endpoints = setOf("openvpn-client", "openconnect", "wireguard")
+    val endpoints = setOf("openvpn-client", "openconnect", "wireguard", "masque-client")
     val clients = endpoints + "snell"
-    private val nonProfiles = setOf("dns", "block", "direct", "selector", "urltest", "bridge", "openvpn-server", "tailscale", "naive")
+    private val nonProfiles = setOf("dns", "block", "direct", "selector", "urltest", "bridge", "openvpn-server", "masque-server", "tailscale", "naive")
 
     fun entries(root: JsonObject): List<JsonObject> {
         fun entriesIn(key: String) = root[key]?.takeIf { it.isJsonArray }?.asJsonArray?.toList().orEmpty()

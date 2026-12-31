@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name" translatable="false">NekoBox Beta</string>
+    <string name="app_name_long" translatable="false">NekoBox Beta for Android</string>
+</resources>

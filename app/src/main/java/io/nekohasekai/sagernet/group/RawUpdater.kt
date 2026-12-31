@@ -777,7 +777,7 @@ object RawUpdater : GroupUpdater() {
                 json.optString("type") in SingBoxProfiles.clients ->
                     return listOf(profile(JsonParser.parseString(json.toString()).asJsonObject))
 
-                json.optString("type") in setOf("naive", "tailscale", "openvpn-server", "bridge") ->
+                json.optString("type") in setOf("naive", "tailscale", "openvpn-server", "masque-server", "bridge") ->
                     return emptyList()
 
                 json.has("server") && (json.has("up") || json.has("up_mbps")) -> {

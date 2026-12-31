@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "type": "masque-client",
+  "title": "MASQUE (CONNECT-IP)",
+  "order": 156,
+  "defaults": {
+    "server_port": 443,
+    "version": 3,
+    "mtu": 1280,
+    "tls": {"enabled": true}
+  },
+  "fields": [
+    {"path":"server","label":"服务器","kind":"text","required":true},
+    {"path":"server_port","label":"端口","kind":"port","required":true},
+    {"path":"version","label":"HTTP 版本","kind":"integer","choices":["3","2","1"],"required":true},
+    {"path":"disable_version_fallback","label":"禁止回退到较低 HTTP 版本","kind":"boolean"},
+    {"path":"protocol","label":"协议标识（默认 connect-ip）","kind":"text"},
+    {"path":"path","label":"请求路径模板","kind":"text"},
+    {"path":"username","label":"用户名","kind":"text"},
+    {"path":"password","label":"密码","kind":"secret"},
+    {"path":"http2_connect_mode","label":"HTTP/2 CONNECT 模式","kind":"text","choices":["extended","plain"]},
+    {"path":"disable_capsule_context_id","label":"省略数据报胶囊的上下文 ID","kind":"boolean"},
+    {"path":"tls.server_name","label":"服务器名称 (SNI)","kind":"text"},
+    {"path":"tls.certificate","label":"CA 证书 (PEM)","kind":"pem"},
+    {"path":"tls.client_certificate","label":"客户端证书 (PEM)","kind":"pem"},
+    {"path":"tls.client_key","label":"客户端私钥 (PEM)","kind":"private"},
+    {"path":"mtu","label":"MTU","kind":"integer"},
+    {"path":"on_demand","label":"按需连接","kind":"boolean"}
+  ]
+}

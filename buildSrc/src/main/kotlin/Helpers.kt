@@ -128,6 +128,7 @@ fun Project.setupApp() {
             versionCode = verCode
             versionName = verName
             buildConfigField("String", "PRE_VERSION_NAME", "\"\"")
+            buildConfigField("String", "BETA_STAMP", "\"${requireMetadata().getProperty("BETA_STAMP", "")}\"")
         }
     }
     setupAppCommon()
@@ -158,6 +159,8 @@ fun Project.setupApp() {
             create("fdroid")
             create("play")
             create("preview") {
+                applicationIdSuffix = "beta"
+                versionName = requireMetadata().getProperty("PRE_VERSION_NAME")
                 buildConfigField(
                     "String",
                     "PRE_VERSION_NAME",

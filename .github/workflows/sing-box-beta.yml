@@ -1,0 +1,103 @@
+name: sing-box 1.15 Pre-release
+on:
+  push:
+    branches: [testing/sing-box-1.15]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sing-box-115-prerelease
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    if: github.repository == 'nahco365/NekoBoxForAndroid' && github.ref == 'refs/heads/testing/sing-box-1.15'
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set preview date and unique release tag
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^VERSION_NAME=//p' nb4a.properties)
+          stamp=$(TZ=Asia/Shanghai date +%Y%m%d%H%M%S)
+          preview="pre-$version-${stamp:0:8}"
+          sed -i "s/^PRE_VERSION_NAME=.*/PRE_VERSION_NAME=$preview/" nb4a.properties
+          printf '\nBETA_STAMP=%s\n' "$stamp" >> nb4a.properties
+          echo "tag=v$version-beta.$stamp" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: libcore/go.sum
+      - name: Prepare Android SDK and native libraries
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;29.0.14206865' 'platforms;android-23' 'platforms;android-37.0' 'build-tools;36.1.0'
+          ./run lib core
+      - name: Prepare assets and run tests
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          ./run init action gradle
+          ./gradlew :app:testPreviewDebugUnitTest
+      - name: Sign and verify isolated preview APKs
+        env:
+          KEYSTORE: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          ALIAS_NAME: ${{ secrets.ALIAS_NAME }}
+          ALIAS_PASS: ${{ secrets.ALIAS_PASS }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f release.keystore' EXIT
+          printf '%s' "$KEYSTORE" | base64 -d > release.keystore
+          unset KEYSTORE
+          ./gradlew --no-daemon :app:assemblePreviewRelease
+          mkdir release
+          cp COPYING release/GPL-3.0.txt
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            apk=$(find app/build/outputs/apk/preview/release -name "*-$abi-*.apk" -print -quit)
+            test -n "$apk"
+            "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --print-certs "$apk"
+            "$ANDROID_HOME/build-tools/36.1.0/aapt2" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
+            grep -Fq '原作者及项目：MatsuriDayo/NekoBoxForAndroid · 当前项目：%1$s' "$RUNNER_TEMP/resources.txt"
+            "$ANDROID_HOME/build-tools/36.1.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+            grep -Fq "package: name='moe.nb4a.beta'" "$RUNNER_TEMP/badging.txt"
+            unzip -p "$apk" assets/COPYING | cmp - COPYING
+            cp "$apk" "release/NekoBox-$TAG-$abi.apk"
+          done
+          cd release
+          sha256sum *.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: signed-apks
+          path: release/
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: signed-apks
+      - name: Publish verified APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          sha256sum -c SHA256SUMS.txt
+          gh release create "$TAG" *.apk SHA256SUMS.txt GPL-3.0.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "NekoBox Beta $TAG · sing-box 1.15.0-beta.7" \
+            --notes "独立测试包 moe.nb4a.beta，可与正式版共存，配置和账号独立。基于 sing-box 1.15.0-beta.7，支持原生 MASQUE 客户端，保留实验性 WARP 适配。WARP 公网连接尚未完成验证。请先备份配置。源码分支 testing/sing-box-1.15，提交 $GITHUB_SHA。"

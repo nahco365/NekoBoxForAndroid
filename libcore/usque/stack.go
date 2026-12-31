@@ -9,8 +9,9 @@ import (
 
 	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/common/dialer"
-	stack "github.com/sagernet/sing-box/transport/openvpn"
+	stack "github.com/sagernet/sing-box/transport/device"
 	"github.com/sagernet/sing/common/buf"
+	"github.com/sagernet/sing/common/logger"
 	N "github.com/sagernet/sing/common/network"
 )
 
@@ -62,11 +63,11 @@ func (s Settings) Start(ctx context.Context, data []byte, via N.Dialer) (*Sessio
 }
 
 func startStack(ctx context.Context, cancel context.CancelFunc, addresses []netip.Prefix, mtu uint32, links []*Tunnel) (*Session, error) {
-	dev, err := stack.NewDevice(stack.DeviceOptions{Context: ctx, MTU: mtu, Configuration: stack.Configuration{Address: addresses, MTU: mtu}})
+	dev, err := stack.New(stack.Options{Context: ctx, Logger: logger.NOP(), MTU: mtu, Configuration: stack.Configuration{Address: addresses, MTU: mtu}})
 	if err != nil {
 		return nil, err
 	}
-	// Never block a gVisor callback on network IO. Each link keeps packet order.
+	// Never block a network stack callback on network IO. Each link keeps packet order.
 	queues := make([]chan *buf.Buffer, len(links))
 	var writers sync.RWMutex
 	stopped := false

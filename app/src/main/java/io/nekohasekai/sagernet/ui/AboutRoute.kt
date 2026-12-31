@@ -22,12 +22,25 @@ import kotlinx.coroutines.withContext
 import libcore.Libcore
 import moe.matsuri.nb4a.plugin.Plugins
 import moe.matsuri.nb4a.utils.Util
+import org.json.JSONArray
 import org.json.JSONObject
 
 internal const val PROJECT_REPOSITORY = "nahco365/NekoBoxForAndroid"
 
 internal data class PluginVersion(val name: String, val version: String, val packageName: String)
 internal data class Release(val name: String, val url: String)
+
+internal fun betaUpdate(releases: JSONArray, currentStamp: String): Release? {
+    val pattern = Regex("""v\d+\.\d+\.\d+-beta\.(\d{14})""")
+    return (0 until releases.length()).mapNotNull { index ->
+        val item = releases.getJSONObject(index)
+        if (!item.optBoolean("prerelease") || item.optBoolean("draft")) return@mapNotNull null
+        val tag = item.optString("tag_name")
+        val stamp = pattern.matchEntire(tag)?.groupValues?.get(1) ?: return@mapNotNull null
+        if (stamp <= currentStamp) return@mapNotNull null
+        Release(tag, item.getString("html_url"))
+    }.maxByOrNull { it.name.substringAfterLast('.') }
+}
 
 @Composable
 internal fun AboutRoute() {
@@ -79,12 +92,15 @@ internal fun AboutRoute() {
                         trySocks5(DataStore.mixedPort)
                     }
                     val response = client.newRequest().apply {
-                        setURL("https://api.github.com/repos/$PROJECT_REPOSITORY/releases/latest")
+                        val channel = if (isPreview) "releases?per_page=30" else "releases/latest"
+                        setURL("https://api.github.com/repos/$PROJECT_REPOSITORY/$channel")
                     }.execute()
-                    val json = JSONObject(Util.getStringBox(response.contentString))
+                    val body = Util.getStringBox(response.contentString)
+                    if (isPreview) return@withContext betaUpdate(JSONArray(body), BuildConfig.BETA_STAMP)
+                    val json = JSONObject(body)
                     Release(json.getString("tag_name"), json.getString("html_url"))
                 }
-                if (release.name.removePrefix("v") != BuildConfig.VERSION_NAME) update = release
+                if (release != null && release.name.removePrefix("v") != BuildConfig.VERSION_NAME) update = release
                 else Toast.makeText(app, R.string.check_update_no, Toast.LENGTH_SHORT).show()
             } catch (e: CancellationException) {
                 throw e

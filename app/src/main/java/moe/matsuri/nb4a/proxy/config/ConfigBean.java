@@ -56,6 +56,7 @@ public class ConfigBean extends InternalBean {
                 if (json != null && json.has("type")) {
                     String protocol = json.get("type").getAsString();
                     switch (protocol) {
+                        case "masque-client": return "MASQUE";
                         case "usque": return "WARP · MASQUE";
                         case "openvpn-client": return "OpenVPN";
                         case "openconnect": return "OpenConnect";

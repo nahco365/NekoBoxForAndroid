@@ -22,7 +22,7 @@ from device import Blocked, Device, select_device
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 WORKSPACE = REPO.parent
-DEFAULT_PACKAGE = "moe.nb4a.debug.go127"
+DEFAULT_PACKAGE = "moe.nb4a.beta.debug.go127"
 
 
 class Report:
@@ -218,7 +218,7 @@ def build(args, report):
                 for key in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
                     command += ["-e", f"{key}={proxy}"]
                 command += ["-e", "SOCKS_PROXY_HOST=127.0.0.1", "-e", f"SOCKS_PROXY_PORT={args.proxy_port}"]
-            suffix = args.package.removeprefix("moe.nb4a.debug.") if args.package != "moe.nb4a.debug" else ""
+            suffix = args.package.removeprefix("moe.nb4a.beta.debug.") if args.package != "moe.nb4a.beta.debug" else ""
             command += ["-e", f"TEST_PACKAGE_SUFFIX={suffix}"]
             mounts = {
                 remote_dir + "/source.tar.gz": "/tmp/source.tar.gz:ro",
@@ -342,7 +342,7 @@ def parse_args():
     mode.add_argument("--build-only", action="store_true", help="Run Docker build and unit tests without touching a phone")
     parser.add_argument("--ssh-file", type=Path, default=WORKSPACE / "ssh.txt")
     parser.add_argument("--remote-root", help="Existing Docker cache directory on the compile host")
-    parser.add_argument("--sing-box", type=Path, default=WORKSPACE / "sing-box-1.14")
+    parser.add_argument("--sing-box", type=Path, default=WORKSPACE / "sing-box-1.15")
     parser.add_argument("--libneko", type=Path, default=WORKSPACE / "libneko")
     parser.add_argument("--image", default="nb4a-go127:1.27.5")
     parser.add_argument("--proxy-port", type=int, default=1080, help="Compile host SOCKS5 port; zero disables proxy")
@@ -359,7 +359,7 @@ def parse_args():
     parser.add_argument("--group-switches", action="store_true", help="Measure six Compose tab switches and restore the original tab")
     parser.add_argument("--wifi-reconnect", action="store_true", help="Also temporarily disable and re-enable Wi-Fi")
     args = parser.parse_args()
-    if not re.fullmatch(r"moe\.nb4a\.debug(?:\.[a-zA-Z0-9_]+)*", args.package):
+    if not re.fullmatch(r"moe\.nb4a\.beta\.debug(?:\.[a-zA-Z0-9_]+)*", args.package):
         parser.error("Only NekoBox debug package names are accepted")
     if args.cycles < 1 or not 1 <= args.mixed_port <= 65535 or not 0 <= args.proxy_port <= 65535:
         parser.error("Invalid cycle count or port")

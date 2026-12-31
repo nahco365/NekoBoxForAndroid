@@ -17,6 +17,7 @@ func TestClientProtocolOptions(t *testing.T) {
 	for _, tc := range []struct {
 		name, group, config string
 	}{
+		{"masque", "endpoints", `{"type":"masque-client","server":"vpn.example.org","server_port":443,"version":3,"tls":{"enabled":true},"address":["192.0.2.2/32"],"mtu":1280}`},
 		{"warp", "outbounds", `{"type":"usque","account":"0123456789abcdef0123456789abcdef","http_version":"auto","connections":2,"port":443,"sni":"example.org","ip_version":"4","congestion":"cubic","mtu":1280,"timeout":6,"keep_alive":30}`},
 		{"snell4", "outbounds", `{"type":"snell","server":"example.org","server_port":443,"version":4,"psk":"demo","obfs_mode":"tls"}`},
 		{"snell6", "outbounds", `{"type":"snell","server":"example.org","server_port":443,"version":6,"psk":"demo","mode":"default"}`},

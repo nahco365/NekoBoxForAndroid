@@ -200,7 +200,7 @@ func (w *boxPlatformInterfaceWrapper) FindConnectionOwner(request *adapter.FindC
 	if packageName != "" {
 		packageNames = []string{packageName}
 	}
-	return &adapter.ConnectionOwner{UserId: uid, AndroidPackageNames: packageNames}, nil
+	return &adapter.ConnectionOwner{UserId: uid, PackageNames: packageNames}, nil
 }
 
 // sing-box v1.14.x PlatformInterface additions. NekoBox Android does not
@@ -257,8 +257,16 @@ func (w *boxPlatformInterfaceWrapper) ReadSystemSSHHostKey() ([]byte, error) {
 	return nil, E.New("android: shell is not supported")
 }
 
-func (w *boxPlatformInterfaceWrapper) TailscaleHostname() string {
+func (w *boxPlatformInterfaceWrapper) DeviceHostname() string {
 	return ""
+}
+
+func (w *boxPlatformInterfaceWrapper) UsePlatformAutoRedirect() bool {
+	return false
+}
+
+func (w *boxPlatformInterfaceWrapper) CreateAutoRedirect(adapter.AutoRedirectOptions) (adapter.AutoRedirectSession, error) {
+	return nil, E.New("android: platform auto redirect is not supported")
 }
 
 func (w *boxPlatformInterfaceWrapper) UsePlatformBridge() bool {

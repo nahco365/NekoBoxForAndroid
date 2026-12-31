@@ -1,0 +1,23 @@
+From c19cec40a2b8b3c9d85d70a6522813dfaf4a63fc Mon Sep 17 00:00:00 2001
+From: NekoBoxForAndroid build <build@nekoboxforandroid.invalid>
+Date: Thu, 31 Dec 2026 17:52:34 +0800
+Subject: [PATCH] boxapi: follow the default outbound in sing-box 1.15
+
+---
+ boxapi/go_net.go | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/boxapi/go_net.go b/boxapi/go_net.go
+index 285957c7..4881e971 100644
+--- a/boxapi/go_net.go
++++ b/boxapi/go_net.go
+@@ -13,8 +13,7 @@ import (
+ )
+ 
+ func DialContext(ctx context.Context, box *box.Box, tracker adapter.ConnectionTracker, network, addr string) (net.Conn, error) {
+-	defOutboundTag := box.Outbound().Default().Tag()
+-	conn, err := dialer.NewDetour(box.Outbound(), defOutboundTag, true).DialContext(ctx, network, metadata.ParseSocksaddr(addr))
++	conn, err := dialer.NewDefaultOutboundDetour(box.Outbound()).DialContext(ctx, network, metadata.ParseSocksaddr(addr))
+ 	if err != nil {
+ 		return nil, err
+ 	}

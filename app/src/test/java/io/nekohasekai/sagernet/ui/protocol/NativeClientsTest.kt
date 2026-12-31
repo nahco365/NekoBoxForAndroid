@@ -13,7 +13,7 @@ class NativeClientsTest {
     )
 
     @Test fun createAndReopenClients() {
-        for (type in listOf("openvpn-client", "openconnect", "snell")) {
+        for (type in listOf("openvpn-client", "openconnect", "snell", "masque-client")) {
             val form = template(type)
             val json = form.initialJson()
             val input = form.values(json).toMutableMap()
@@ -30,11 +30,11 @@ class NativeClientsTest {
 
     @Test fun importsMixedAndEndpointOnlyDocuments() {
         val root = JsonParser.parseString("""{"outbounds":[{"type":"snell"},{"type":"direct"},{"type":"naive"}],
-            "endpoints":[{"type":"openvpn-client"},{"type":"openconnect"},{"type":"tailscale"},{"type":"openvpn-server"}]}""").asJsonObject
-        assertEquals(listOf("snell","openvpn-client","openconnect"),
+            "endpoints":[{"type":"openvpn-client"},{"type":"openconnect"},{"type":"masque-client"},{"type":"masque-server"},{"type":"tailscale"},{"type":"openvpn-server"}]}""").asJsonObject
+        assertEquals(listOf("snell","openvpn-client","openconnect","masque-client"),
             SingBoxProfiles.entries(root).map { it["type"].asString })
         root.remove("outbounds")
-        assertEquals(2, SingBoxProfiles.entries(root).size)
+        assertEquals(3, SingBoxProfiles.entries(root).size)
     }
 
     @Test fun snellSwitchDropsIncompatibleFields() {
