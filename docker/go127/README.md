@@ -1,5 +1,37 @@
 # Go 1.27 Android build container
 
+## Usque compatibility check
+
+Use the source archive and mounts from the core build below. Run the following
+commands in the same Docker container:
+
+```sh
+set -e
+nb4a-build core
+cd /workspace/NekoBoxForAndroid-work/libcore
+go mod verify
+go mod tidy -diff
+tags=with_gvisor,with_quic,with_wireguard,with_utls,with_clash_api,badlinkname,tfogo_checklinkname0
+go test -count=1 -v -tags="$tags" -ldflags=-checklinkname=0 ./...
+```
+
+The client configuration tests cover Snell v4/v6, OpenConnect and OpenVPN.
+These tests do not connect to live VPN servers.
+
+The Android core links Usque's HTTP/2 and HTTP/3 clients with sing-box.
+Tests use temporary keys, simulated account responses and loopback CONNECT-IP
+servers. They do not register devices or contact WARP. The WARP tool can probe
+a single handshake or add a MASQUE node to a local group. The outbound uses
+the existing sing-box dialer and gVisor stack. A node stores a reference to
+an Android Keystore protected account. After restoring a backup on another
+device, select a local account in the node editor before connecting.
+
+The upstream [v5.0.0 commit](https://github.com/Diniboy1123/usque/tree/671805cc9fd54748ace416710c886d556fb33bd0)
+uses a module path without a major version suffix. Go resolves that commit to
+`v1.5.1-0.20261213205028-671805cc9fd5`. Keep the commit pinned and use
+`go list -m -json github.com/Diniboy1123/usque@<commit>` when updating.
+The upstream [MIT notice](../../libcore/usque/LICENSE.md) accompanies this adapter.
+
 ## Compose UI checks
 
 For a host with the existing Go 1.27 image, refresh only the container build

@@ -90,6 +90,17 @@ public class SingBoxOptionsTest {
         assertEquals("prefer_ipv4", result.get("strategy"));
     }
     @Test
+    public void defaultDirectDnsUsesDnsPodOverHttps() {
+        SingBoxOptions.DNSServerOptions direct = SingBoxOptions.DNSServerOptions.fromAddress(
+                io.nekohasekai.sagernet.ConstantsKt.DEFAULT_DIRECT_DNS, "dns-direct", null, "dns-local");
+        assertEquals("https", direct.type);
+        assertEquals("doh.pub", direct.server);
+        assertEquals("/dns-query", direct.path);
+        assertEquals("dns-local", direct.domain_resolver);
+        assertFalse(direct.asMap().containsKey("detour"));
+    }
+
+    @Test
     public void convertsDnsAddressesToNativeTransports() {
         SingBoxOptions.DNSServerOptions udp = SingBoxOptions.DNSServerOptions.fromAddress(
                 "1.1.1.1:5353", "direct", null, "local");

@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "type": "snell",
+  "title": "Snell",
+  "order": 151,
+  "defaults": {
+    "version": 4
+  },
+  "fields": [
+    {
+      "path": "server",
+      "label": "服务器",
+      "kind": "text",
+      "required": true
+    },
+    {
+      "path": "server_port",
+      "label": "端口",
+      "kind": "port",
+      "required": true
+    },
+    {
+      "path": "version",
+      "label": "版本",
+      "kind": "integer",
+      "required": true,
+      "choices": [
+        "4",
+        "6"
+      ]
+    },
+    {
+      "path": "psk",
+      "label": "预共享密钥 PSK",
+      "kind": "secret",
+      "required": true
+    },
+    {
+      "path": "userkey",
+      "label": "用户密钥",
+      "kind": "secret"
+    },
+    {
+      "path": "reuse",
+      "label": "连接复用",
+      "kind": "boolean"
+    },
+    {
+      "path": "obfs_mode",
+      "label": "混淆方式",
+      "kind": "text",
+      "choices": [
+        "none",
+        "http",
+        "tls"
+      ],
+      "when": "version=4"
+    },
+    {
+      "path": "obfs_host",
+      "label": "混淆域名",
+      "kind": "text",
+      "when": "version=4"
+    },
+    {
+      "path": "mode",
+      "label": "传输模式",
+      "kind": "text",
+      "choices": [
+        "default",
+        "unshaped",
+        "unsafe-raw"
+      ],
+      "when": "version=6"
+    }
+  ]
+}

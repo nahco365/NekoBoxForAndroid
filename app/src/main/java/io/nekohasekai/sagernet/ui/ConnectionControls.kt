@@ -5,12 +5,14 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -19,7 +21,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -31,7 +32,6 @@ import androidx.lifecycle.lifecycleScope
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.bg.BaseService.State
 import io.nekohasekai.sagernet.ktx.readableMessage
-import io.nekohasekai.sagernet.ui.compose.LocalDynamicColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -107,11 +107,9 @@ internal fun ConnectionControls(state: ConnectionState, toggle: () -> Unit, test
     )
     val spread = progress.phase(.04f, .60f)
     val drop = progress.phase(.42f, .94f)
-    val dynamic = LocalDynamicColors.current
     val colors = MaterialTheme.colorScheme
-    val button = if (dynamic) colors.primary else Color(0xFFFA7098)
-    val icon = if (dynamic) colors.onPrimary else Color.White
-    val panel = if (dynamic) colors.surfaceContainerHighest else Color(0xFF312B42)
+    val panel = colors.primary
+    val icon = colors.onPrimary
     // Paint through the system bar inset. Only the controls have a width limit.
     Box(
         Modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }
@@ -130,13 +128,24 @@ internal fun ConnectionControls(state: ConnectionState, toggle: () -> Unit, test
                         corner, corner, base, base
                     ))
                 }
-                drawPath(outline, lerp(button, panel, progress.phase(.10f, .53f)))
-            }
-            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
+                drawPath(outline, panel)
+            },
         contentAlignment = Alignment.TopCenter
     ) {
+        // Catch taps behind the speed labels and across the full tablet width.
+        // The airplane and status buttons above this layer keep their own gestures.
+        if (progress > .42f) {
+            Spacer(
+                Modifier.matchParentSize()
+                    .padding(top = 10.dp)
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .clearAndSetSemantics { }
+                    .clickable(enabled = open && !state.testing, onClick = test)
+            )
+        }
         Column(
-            Modifier.widthIn(max = 360.dp).fillMaxWidth()
+            Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                .widthIn(max = 360.dp).fillMaxWidth()
                 .height(76.dp + 48.dp * progress.phase(.03f, .65f)),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -155,7 +164,7 @@ internal fun ConnectionControls(state: ConnectionState, toggle: () -> Unit, test
                 }
                 Surface(
                     onClick = toggle, enabled = enabled, shape = CircleShape,
-                    color = button, contentColor = icon,
+                    color = panel, contentColor = icon,
                     shadowElevation = 5.dp * (1 - spread),
                     border = if (spread > 0f) BorderStroke(4.dp * spread, icon) else null,
                     modifier = Modifier.size(56.dp + 10.dp * spread).testTag(prefix + "fab")
@@ -184,27 +193,19 @@ internal fun ConnectionControls(state: ConnectionState, toggle: () -> Unit, test
 
 @Composable
 private fun DockSpeed(rate: Long, upload: Boolean, modifier: Modifier) {
-    val dynamic = LocalDynamicColors.current
-    val colors = MaterialTheme.colorScheme
-    val arrow = when {
-        dynamic -> if (upload) colors.primary else colors.tertiary
-        upload -> Color(0xFFFF94B4)
-        else -> Color(0xFF90E6D0)
-    }
+    val foreground = MaterialTheme.colorScheme.onPrimary
     val speed = stringResource(R.string.speed, Formatter.formatFileSize(LocalContext.current, rate))
     Row(modifier, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Text(if (upload) "↑" else "↓", color = arrow)
+        Text(if (upload) "↑" else "↓", color = foreground)
         Spacer(Modifier.width(5.dp))
-        Text(speed, color = if (dynamic) colors.onSurface else Color.White, style = MaterialTheme.typography.labelLarge,
+        Text(speed, color = foreground, style = MaterialTheme.typography.labelLarge,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun DockStatus(state: ConnectionState, prefix: String, open: Boolean, test: () -> Unit, modifier: Modifier) {
-    val dynamic = LocalDynamicColors.current
-    val colors = MaterialTheme.colorScheme
-    val foreground = if (dynamic) colors.onSurface else Color.White
+    val foreground = MaterialTheme.colorScheme.onPrimary
     val latency = state.latency
     val status = when {
         state.testing -> stringResource(R.string.connection_test_testing)
@@ -220,9 +221,9 @@ private fun DockStatus(state: ConnectionState, prefix: String, open: Boolean, te
                 modifier = Modifier.weight(1f, fill = false))
             if (latency != null && !state.testing && !state.failed) {
                 Spacer(Modifier.width(24.dp))
-                Surface(shape = CircleShape, color = if (dynamic) colors.primaryContainer else Color(0xFF4B445C)) {
+                Surface(shape = CircleShape, color = foreground.copy(alpha = .12f)) {
                     Text("$latency ms", Modifier.padding(horizontal = 14.dp, vertical = 3.dp),
-                        color = if (dynamic) colors.onPrimaryContainer else Color(0xFFFFB3CB), maxLines = 1)
+                        color = foreground, maxLines = 1)
                 }
             }
         }

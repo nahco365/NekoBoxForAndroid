@@ -26,6 +26,9 @@ import java.net.SocketException
 
 class NativeInterface : BoxPlatformInterface, NB4AInterface {
 
+    override fun warpRecord(id: String): ByteArray =
+        io.nekohasekai.sagernet.database.WarpDevice(id).record(app)
+
     //  libbox interface
 
     override fun startDefaultInterfaceMonitor(id: Long, listener: InterfaceUpdateListener) {

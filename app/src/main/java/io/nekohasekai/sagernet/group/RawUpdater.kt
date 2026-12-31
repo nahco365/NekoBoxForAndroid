@@ -4,6 +4,9 @@ import android.annotation.SuppressLint
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.*
 import io.nekohasekai.sagernet.fmt.AbstractBean
+import io.nekohasekai.sagernet.fmt.SingBoxProfiles
+import com.google.gson.JsonParser
+import com.google.gson.JsonObject
 import io.nekohasekai.sagernet.fmt.http.HttpBean
 import io.nekohasekai.sagernet.fmt.hysteria.HysteriaBean
 import io.nekohasekai.sagernet.fmt.hysteria.parseHysteria1Json
@@ -246,6 +249,7 @@ object RawUpdater : GroupUpdater() {
                     // Note: YAML numbers parsed as "Long"
 
                     when (proxy["type"] as String) {
+                        "snell" -> SingBoxProfiles.snell(proxy)?.let { proxies.add(profile(it)) }
                         "socks5" -> {
                             proxies.add(SOCKSBean().apply {
                                 serverAddress = proxy["server"] as String
@@ -696,7 +700,11 @@ object RawUpdater : GroupUpdater() {
         }
 
         try {
-            return parseProxies(text.decodeBase64UrlSafe()).takeIf { it.isNotEmpty() }
+            val decoded = text.decodeBase64UrlSafe()
+            if (decoded.trimStart().startsWith("{") || decoded.trimStart().startsWith("[")) {
+                parseJSON(JSONTokener(decoded).nextValue()).takeIf { it.isNotEmpty() }?.let { return it }
+            }
+            return parseProxies(decoded).takeIf { it.isNotEmpty() }
                 ?: error("Not found")
         } catch (e: Exception) {
             Logs.w(e)
@@ -748,11 +756,30 @@ object RawUpdater : GroupUpdater() {
         return beans
     }
 
+    private fun profile(item: JsonObject) = ConfigBean().apply {
+        applyDefaultValues()
+        type = 1
+        config = item.toString()
+        name = item["tag"]?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }
+            ?: item["server"]?.takeIf { it.isJsonPrimitive }?.asString
+            ?: item["servers"]?.takeIf { it.isJsonArray }?.asJsonArray?.firstOrNull()
+                ?.takeIf { it.isJsonObject }?.asJsonObject?.get("server")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+    }
+
     fun parseJSON(json: Any): List<AbstractBean> {
         val proxies = ArrayList<AbstractBean>()
 
         if (json is JSONObject) {
             when {
+                json.has("outbounds") || json.has("endpoints") ->
+                    return SingBoxProfiles.entries(JsonParser.parseString(json.toString()).asJsonObject).map { profile(it) }
+
+                json.optString("type") in SingBoxProfiles.clients ->
+                    return listOf(profile(JsonParser.parseString(json.toString()).asJsonObject))
+
+                json.optString("type") in setOf("naive", "tailscale", "openvpn-server", "bridge") ->
+                    return emptyList()
+
                 json.has("server") && (json.has("up") || json.has("up_mbps")) -> {
                     return listOf(json.parseHysteria1Json())
                 }
@@ -763,28 +790,6 @@ object RawUpdater : GroupUpdater() {
 
                 json.has("remote_addr") -> {
                     return listOf(json.parseTrojanGo())
-                }
-
-                json.has("outbounds") -> {
-                    return json.getJSONArray("outbounds")
-                        .filterIsInstance<JSONObject>()
-                        .mapNotNull {
-                            val ty = it.getStr("type")
-                            if (ty == null || ty == "" ||
-                                ty == "dns" || ty == "block" || ty == "direct" || ty == "selector" || ty == "urltest"
-                            ) {
-                                null
-                            } else {
-                                it
-                            }
-                        }.map {
-                            ConfigBean().apply {
-                                applyDefaultValues()
-                                type = 1
-                                config = it.toStringPretty()
-                                name = it.getStr("tag")
-                            }
-                        }
                 }
 
                 json.has("server") && json.has("server_port") -> {

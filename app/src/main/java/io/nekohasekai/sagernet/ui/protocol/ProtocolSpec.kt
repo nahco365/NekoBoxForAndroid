@@ -118,6 +118,7 @@ internal class ProtocolSnapshot(
     val templates = entries.mapNotNull { it.template }.associateBy { it.type }
 
     fun validate(spec: ProtocolSpec) {
+        require(spec.type != "usque") // Local device identity is managed by the WARP tool.
         val original = bundled[spec.filename]
         if (spec.editor != null) {
             require(original != null && original.editor == spec.editor && original.variant == spec.variant)

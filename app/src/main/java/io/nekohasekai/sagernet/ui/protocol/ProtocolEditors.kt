@@ -61,10 +61,11 @@ internal object ProtocolEditors {
                 val entries = withContext(Dispatchers.IO) { ProtocolCatalog.snapshot().entries }
                 menu.clear()
                 for (spec in entries) {
+                    if (spec.type == "usque") continue // Must choose a local account in Tools first.
                     val activity = adapters.getValue(spec.editor ?: "config").activity
                     menu.add(title(context, spec)).setOnMenuItemClickListener {
                         context.startActivity(Intent(context, activity).apply {
-                            if (spec.editor != null) putExtra(EXTRA_NATIVE, spec.filename)
+                            putExtra(EXTRA_NATIVE, if (spec.template != null) "config.json" else spec.filename)
                             if (spec.variant == "vless") putExtra("vless", true)
                             if (spec.template != null) putExtra(EXTRA_TEMPLATE, spec.type)
                         })

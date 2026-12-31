@@ -5,18 +5,23 @@ import com.google.gson.JsonParser
 import com.google.gson.JsonPrimitive
 import io.nekohasekai.sagernet.ui.protocol.ProtocolSpec.Companion.string
 
-/** A template describes a single sing-box outbound. No class names or scripts are evaluated. */
+/** A template describes a single sing-box outbound or endpoint. */
 internal class OutboundTemplate private constructor(
     val type: String,
     val title: String,
     val fields: List<Field>,
     private val defaults: JsonObject
 ) {
-    enum class Kind { TEXT, SECRET, PORT, INTEGER, BOOLEAN }
+    enum class Kind { TEXT, SECRET, PORT, INTEGER, BOOLEAN, PEM, PRIVATE }
 
-    data class Field(val path: String, val label: String, val kind: Kind, val required: Boolean) {
+    data class Field(val path: String, val label: String, val kind: Kind, val required: Boolean,
+                     val choices: List<String>, val condition: String?) {
+        fun visible(values: Map<String, String>) = condition == null ||
+            values[condition.substringBefore('=')] == condition.substringAfter('=')
+
         fun valid(value: String): Boolean = when {
             value.isEmpty() -> !required
+            choices.isNotEmpty() && value !in choices -> false
             kind == Kind.PORT -> value.toIntOrNull()?.let { it in 1..65535 } == true
             kind == Kind.INTEGER -> value.toLongOrNull() != null
             kind == Kind.BOOLEAN -> value == "true" || value == "false"
@@ -37,19 +42,30 @@ internal class OutboundTemplate private constructor(
             require(root["fields"].asJsonArray.size() in 1..64)
             val fields = root["fields"].asJsonArray.map { element ->
                 val spec = element.asJsonObject
-                require((spec.keySet() - setOf("path", "label", "kind", "required")).isEmpty())
+                require((spec.keySet() - setOf("path", "label", "kind", "required", "choices", "when")).isEmpty())
                 val path = spec.string("path")
                 val label = spec.string("label")
                 require(path.length <= 160 && path.count { it == '.' } < 12 && label.length <= 96)
                 if (spec.has("required")) require(spec["required"].asJsonPrimitive.isBoolean)
                 require(path.split('.').all(key::matches) && path.substringBefore('.') !in setOf("type", "tag"))
                 require(label.isNotBlank())
+                val choices = spec["choices"]?.asJsonArray?.map {
+                    require(it.asJsonPrimitive.isString && it.asString.length in 1..96)
+                    it.asString
+                }.orEmpty()
+                require(choices.size <= 64 && choices.distinct().size == choices.size)
                 Field(path, label, Kind.valueOf(spec.string("kind").uppercase()),
-                    spec["required"]?.asBoolean ?: false)
+                    spec["required"]?.asBoolean ?: false, choices,
+                    if (spec.has("when")) spec.string("when") else null)
             }
             require(fields.isNotEmpty())
             val paths = fields.map { it.path }
             require(paths.distinct().size == paths.size)
+            fields.forEachIndexed { i, field ->
+                field.condition?.let {
+                    require('=' in it && it.substringBefore('=') in paths.take(i))
+                }
+            }
             require(paths.none { parent -> paths.any { it.startsWith("$parent.") } })
             val defaults = root["defaults"]?.asJsonObject ?: JsonObject()
             require(!defaults.has("tag") && !defaults.has("type"))
@@ -61,7 +77,7 @@ internal class OutboundTemplate private constructor(
                 require(field.kind != Kind.BOOLEAN || !field.required || value.isNotEmpty()) {
                     "Required switches need an explicit default"
                 }
-                require(value.isEmpty() || (field.kind != Kind.SECRET && field.valid(value)))
+                require(value.isEmpty() || (field.kind !in setOf(Kind.SECRET, Kind.PRIVATE) && field.valid(value)))
             }
             return template
         }
@@ -77,17 +93,30 @@ internal class OutboundTemplate private constructor(
         require(get("type").asString == type)
     }
 
+    // Multi-remote OpenVPN profiles cannot also contain a top-level server.
+    private fun container(root: JsonObject, path: String): JsonObject {
+        if (type == "openvpn-client" && path in setOf("server", "server_port", "network") &&
+            root.has("servers") && root["servers"].asJsonArray.size() > 0) {
+            return root["servers"].asJsonArray[0].asJsonObject
+        }
+        return root
+    }
+
     fun values(json: String): Map<String, String> {
         val root = outbound(json)
         return fields.associate { field ->
-            var current = root
+            var current = container(root, field.path)
             val parts = field.path.split('.')
             for (part in parts.dropLast(1)) {
                 current = current[part]?.asJsonObject ?: return@associate field.path to ""
             }
-            val value = current[parts.last()]?.asJsonPrimitive
+            val element = current[parts.last()]
+            if (element?.isJsonArray == true && field.kind in setOf(Kind.PEM, Kind.PRIVATE)) {
+                return@associate field.path to element.asJsonArray.joinToString("\n") { it.asString }
+            }
+            val value = element?.asJsonPrimitive
             if (value != null) require(when (field.kind) {
-                Kind.TEXT, Kind.SECRET -> value.isString
+                Kind.TEXT, Kind.SECRET, Kind.PEM, Kind.PRIVATE -> value.isString
                 Kind.BOOLEAN -> value.isBoolean
                 else -> value.isNumber
             })
@@ -100,11 +129,12 @@ internal class OutboundTemplate private constructor(
         val original = values(json)
         val root = outbound(json)
         for (field in fields) {
-            val value = input.getValue(field.path)
-            require(field.valid(value)) { field.label }
+            val visible = field.visible(input)
+            val value = if (visible) input.getValue(field.path) else ""
+            require(!visible || field.valid(value)) { field.label }
             if (value == original[field.path]) continue
             val parts = field.path.split('.')
-            var current = root
+            var current = container(root, field.path)
             for (part in parts.dropLast(1)) {
                 current = current[part]?.asJsonObject ?: JsonObject().also { current.add(part, it) }
             }

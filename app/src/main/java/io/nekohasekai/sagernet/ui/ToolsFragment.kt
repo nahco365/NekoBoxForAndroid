@@ -97,6 +97,12 @@ class ToolsFragment : ToolbarFragment(R.layout.layout_compose_page) {
         toolbar.setTitle(R.string.menu_tools)
         exportFlags = savedInstanceState?.getInt("exportFlags", 7) ?: exportFlags
         view.composePage {
+            var warp by rememberSaveable { mutableStateOf(false) }
+            if (warp) {
+                androidx.activity.compose.BackHandler { warp = false }
+                WarpConfiguration { warp = false }
+                return@composePage
+            }
             val pager = rememberPagerState { 2 }
             val scope = rememberCoroutineScope()
             Column {
@@ -111,6 +117,8 @@ class ToolsFragment : ToolbarFragment(R.layout.layout_compose_page) {
                     Column(Modifier.fillMaxSize().navigationBarsPadding().verticalScroll(rememberScrollState())
                         .padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (page == 0) {
+                            WarpTool { warp = true }
+                            HorizontalDivider()
                             Text(stringResource(R.string.stun_test), style = MaterialTheme.typography.titleLarge)
                             Text(stringResource(R.string.stun_test_summary))
                             Button(onClick = { startActivity(Intent(requireContext(), StunActivity::class.java)) }) {

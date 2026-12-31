@@ -451,7 +451,8 @@ fun buildConfig(
                     }
                 }
 
-                if (currentOutbound is Endpoint_WireGuardOptions) {
+                val customType = (currentOutbound as? CustomSingBoxOption)?.basicMap?.get("type") as? String
+                if (currentOutbound is Endpoint_WireGuardOptions || customType in SingBoxProfiles.endpoints) {
                     endpoints.add(currentOutbound)
                 } else {
                     outbounds.add(currentOutbound)
@@ -486,9 +487,9 @@ fun buildConfig(
             tagMap[key] = buildChain(key, p)
         }
 
-        // WireGuard requires a real destination for UDP, including FakeDNS
+        // IP endpoints require a real destination for UDP, including FakeDNS
         // addresses. Let the native resolve action restore it before routing.
-        if (!forTest && !DataStore.resolveDestination && endpoints.any { it is Endpoint_WireGuardOptions }) {
+        if (!forTest && !DataStore.resolveDestination && endpoints.isNotEmpty()) {
             route.rules.add(Rule_DefaultOptions().apply {
                 inbound = if (isVPN) listOf("tun-in", TAG_MIXED) else listOf(TAG_MIXED)
                 network = listOf("udp")
@@ -632,19 +633,17 @@ fun buildConfig(
         })
 
         // Bypass Lookup for the first profile
-        bypassDNSBeans.forEach {
-            var serverAddr = it.serverAddress
-
-            if (it is ConfigBean) {
-                var config = mutableMapOf<String, Any>()
-                config = gson.fromJson(it.config, config.javaClass)
-                config["server"]?.apply {
-                    serverAddr = toString()
+        bypassDNSBeans.forEach { bean ->
+            val addresses = if (bean is ConfigBean) {
+                val config = gson.fromJson(bean.config, Map::class.java)
+                val servers = config["servers"] as? List<*>
+                listOfNotNull(config["server"] as? String) + servers.orEmpty().mapNotNull {
+                    (it as? Map<*, *>)?.get("server") as? String
                 }
-            }
-
-            if (!serverAddr.isIpAddress()) {
-                domainListDNSDirectForce.add("full:${serverAddr}")
+            } else listOf(bean.serverAddress)
+            addresses.forEach { address ->
+                val host = address.toHttpUrlOrNull()?.host ?: address
+                if (host.isNotBlank() && !host.isIpAddress()) domainListDNSDirectForce.add("full:$host")
             }
         }
 

@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "type": "openvpn-client",
+  "title": "OpenVPN",
+  "order": 154,
+  "defaults": {
+    "server_port": 1194,
+    "network": "udp",
+    "tls": {}
+  },
+  "fields": [
+    {
+      "path": "server",
+      "label": "服务器",
+      "kind": "text",
+      "required": true
+    },
+    {
+      "path": "server_port",
+      "label": "端口",
+      "kind": "port",
+      "required": true
+    },
+    {
+      "path": "network",
+      "label": "传输协议",
+      "kind": "text",
+      "choices": [
+        "udp",
+        "udp4",
+        "udp6",
+        "tcp",
+        "tcp4",
+        "tcp6"
+      ]
+    },
+    {
+      "path": "username",
+      "label": "用户名",
+      "kind": "text"
+    },
+    {
+      "path": "password",
+      "label": "密码",
+      "kind": "secret"
+    },
+    {
+      "path": "tls.certificate",
+      "label": "CA 证书 (PEM)",
+      "kind": "pem"
+    },
+    {
+      "path": "tls.client_certificate",
+      "label": "客户端证书 (PEM)",
+      "kind": "pem"
+    },
+    {
+      "path": "tls.client_key",
+      "label": "客户端私钥 (PEM)",
+      "kind": "private"
+    },
+    {
+      "path": "tls.server_name",
+      "label": "证书名称",
+      "kind": "text"
+    },
+    {
+      "path": "tls.remote_certificate_tls",
+      "label": "远端证书用途",
+      "kind": "text",
+      "choices": [
+        "server",
+        "client",
+        "none"
+      ]
+    },
+    {
+      "path": "tls.control_wrap.type",
+      "label": "控制通道保护",
+      "kind": "text",
+      "choices": [
+        "tls_auth",
+        "tls_crypt",
+        "tls_crypt_v2"
+      ]
+    },
+    {
+      "path": "tls.control_wrap.key",
+      "label": "控制通道密钥",
+      "kind": "private"
+    },
+    {
+      "path": "tls.control_wrap.direction",
+      "label": "密钥方向",
+      "kind": "text",
+      "choices": [
+        "client",
+        "server"
+      ],
+      "when": "tls.control_wrap.type=tls_auth"
+    },
+    {
+      "path": "data_ciphers_fallback",
+      "label": "备用加密算法",
+      "kind": "text"
+    },
+    {
+      "path": "auth",
+      "label": "认证摘要算法",
+      "kind": "text"
+    },
+    {
+      "path": "mtu",
+      "label": "MTU",
+      "kind": "integer"
+    }
+  ]
+}

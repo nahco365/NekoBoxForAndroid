@@ -54,7 +54,14 @@ public class ConfigBean extends InternalBean {
             try {
                 JsonObject json = JavaUtil.gson.fromJson(config, JsonObject.class);
                 if (json != null && json.has("type")) {
-                    return json.get("type").getAsString() + " (sing-box)";
+                    String protocol = json.get("type").getAsString();
+                    switch (protocol) {
+                        case "usque": return "WARP · MASQUE";
+                        case "openvpn-client": return "OpenVPN";
+                        case "openconnect": return "OpenConnect";
+                        case "snell": return "Snell";
+                        default: return protocol + " (sing-box)";
+                    }
                 }
             } catch (Exception ignored) {
             }

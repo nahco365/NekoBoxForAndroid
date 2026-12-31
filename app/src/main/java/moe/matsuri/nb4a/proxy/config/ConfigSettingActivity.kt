@@ -40,12 +40,33 @@ class ConfigSettingActivity :
         return ProtocolEditors.templates[type]
     }
 
+    @Volatile private var invalidDraft: String? = null
+
+    internal fun replaceDraft(json: String) {
+        invalidDraft = null
+        DataStore.serverConfig = json
+        DataStore.dirty = true
+    }
+
+    internal fun updateDraft(template: OutboundTemplate, input: Map<String, String>) {
+        DataStore.dirty = true
+        invalidDraft = template.fields.firstOrNull { it.visible(input) && !it.valid(input.getValue(it.path)) }?.label
+        if (template.type == "usque") {
+            invalidDraft = io.nekohasekai.sagernet.ui.WarpSettings.invalid(template, input)?.label
+        }
+        if (invalidDraft == null) DataStore.serverConfig = template.apply(DataStore.serverConfig, input)
+    }
+
     override suspend fun saveAndExit() {
+        invalidDraft?.let {
+            withContext(Dispatchers.Main) { Toast.makeText(this@ConfigSettingActivity, it, Toast.LENGTH_SHORT).show() }
+            return
+        }
         // A locally installed form must never block saving an existing raw outbound.
         val template = requested?.takeIf { it.type == currentTemplate()?.type }
         if (template != null) {
             val values = runCatching { template.values(DataStore.serverConfig) }.getOrNull()
-            val invalid = template.fields.firstOrNull { values == null || !it.valid(values.getValue(it.path)) }
+            val invalid = template.fields.firstOrNull { values == null || (it.visible(values) && !it.valid(values.getValue(it.path))) }
             if (invalid != null) {
                 withContext(Dispatchers.Main) {
                     Toast.makeText(this@ConfigSettingActivity, invalid.label, Toast.LENGTH_SHORT).show()
@@ -108,15 +129,6 @@ class ConfigSettingActivity :
             editConfigPreference.notifyChanged()
         }
         refreshForm()
-        if (savedInstanceState == null && requested != null && currentTemplate() != null) {
-            // Wait until the preference fragment transaction has completed.
-            requireActivity().window.decorView.post {
-                if (isAdded && !parentFragmentManager.isStateSaved &&
-                    parentFragmentManager.findFragmentByTag("protocolFields") == null) {
-                    TemplateDialog().show(parentFragmentManager, "protocolFields")
-                }
-            }
-        }
     }
 
     override fun onResume() {

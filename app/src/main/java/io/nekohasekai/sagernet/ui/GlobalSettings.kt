@@ -5,6 +5,7 @@ import androidx.annotation.ArrayRes
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import io.nekohasekai.sagernet.CONNECTION_TEST_URL
+import io.nekohasekai.sagernet.DEFAULT_DIRECT_DNS
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
 
@@ -80,7 +81,7 @@ internal val settingsSections = listOf(
         GlobalSetting("domain_strategy_for_remote", R.string.domain_strategy_for_remote, SettingKind.Choice,
             "auto", entries = R.array.dns_network_select, values = R.array.dns_network_select),
         GlobalSetting(Key.DIRECT_DNS, R.string.direct_dns, SettingKind.Text,
-            "https://223.5.5.5/dns-query", icon = R.drawable.ic_action_dns),
+            DEFAULT_DIRECT_DNS, icon = R.drawable.ic_action_dns),
         GlobalSetting("domain_strategy_for_direct", R.string.domain_strategy_for_direct, SettingKind.Choice,
             "auto", entries = R.array.dns_network_select, values = R.array.dns_network_select),
         GlobalSetting("domain_strategy_for_server", R.string.domain_strategy_for_server, SettingKind.Choice,

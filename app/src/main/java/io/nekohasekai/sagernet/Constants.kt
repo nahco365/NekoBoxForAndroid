@@ -1,6 +1,7 @@
 package io.nekohasekai.sagernet
 
 const val CONNECTION_TEST_URL = "https://www.gstatic.com/generate_204"
+const val DEFAULT_DIRECT_DNS = "https://doh.pub/dns-query"
 
 object Key {
     const val COMPACT_MODE = "compactMode"

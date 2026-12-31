@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "type": "openconnect",
+  "title": "OpenConnect",
+  "order": 153,
+  "defaults": {
+    "flavor": "anyconnect"
+  },
+  "fields": [
+    {
+      "path": "server",
+      "label": "VPN 服务器或 URL",
+      "kind": "text",
+      "required": true
+    },
+    {
+      "path": "flavor",
+      "label": "客户端类型",
+      "kind": "text",
+      "choices": [
+        "anyconnect",
+        "gp",
+        "fortinet",
+        "f5",
+        "pulse",
+        "nc"
+      ]
+    },
+    {
+      "path": "username",
+      "label": "用户名",
+      "kind": "text"
+    },
+    {
+      "path": "password",
+      "label": "密码",
+      "kind": "secret"
+    },
+    {
+      "path": "auth_group",
+      "label": "认证组",
+      "kind": "text"
+    },
+    {
+      "path": "cookie",
+      "label": "会话 Cookie",
+      "kind": "secret"
+    },
+    {
+      "path": "tls.server_name",
+      "label": "TLS 服务器名称 (SNI)",
+      "kind": "text"
+    },
+    {
+      "path": "tls.certificate_authority",
+      "label": "CA 证书 (PEM)",
+      "kind": "pem"
+    },
+    {
+      "path": "tls.client_certificate",
+      "label": "客户端证书 (PEM)",
+      "kind": "pem"
+    },
+    {
+      "path": "tls.client_key",
+      "label": "客户端私钥 (PEM)",
+      "kind": "private"
+    },
+    {
+      "path": "tls.client_key_password",
+      "label": "私钥密码",
+      "kind": "secret"
+    },
+    {
+      "path": "user_agent",
+      "label": "User-Agent",
+      "kind": "text"
+    },
+    {
+      "path": "no_udp",
+      "label": "禁用 UDP",
+      "kind": "boolean"
+    },
+    {
+      "path": "ipv6_disabled",
+      "label": "禁用 IPv6",
+      "kind": "boolean"
+    },
+    {
+      "path": "mtu",
+      "label": "MTU",
+      "kind": "integer"
+    }
+  ]
+}

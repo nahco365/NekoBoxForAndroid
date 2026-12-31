@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="openvpn_import">Import .ovpn file</string>
+    <string name="openvpn_invalid">Cannot read this profile. Use a self-contained OpenVPN client file with inline credentials and supported directives.</string>
     <string name="app_name" translatable="false">NekoBox</string>
     <string name="app_name_long" translatable="false">NekoBox for Android</string>
     <string name="app_desc">The universal proxy toolchain for Android, written in Kotlin.</string>

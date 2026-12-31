@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="openvpn_import">导入 .ovpn 文件</string>
+    <string name="openvpn_invalid">无法读取此配置。请使用证书和密钥已内嵌、指令受支持的 OpenVPN 客户端文件。</string>
     <string name="app_desc">适用于 Android 之通用代理工具, 使用 Kotlin 编写。</string>
     <string name="project_credit">原作者及项目：MatsuriDayo/NekoBoxForAndroid · 当前项目：%1$s</string>
     <string name="project">项目</string>
@@ -242,7 +244,7 @@
     <string name="palette_fruit_salad">水果沙拉</string>
     <string name="compact_mode">简洁模式</string>
     <string name="exit_compact_mode">退出简洁模式</string>
-    <string name="compact_mode_summary">使用简化的节点列表。点击“应用”立即重启，也可稍后重启生效。</string>
+    <string name="compact_mode_summary">使用简化的用户界面。重启生效。</string>
     <string name="donate">捐款</string>
     <string name="donate_info">猫猫很可爱 请给猫猫钱</string>
     <string name="extra_headers">附加标头</string>

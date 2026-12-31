@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -53,38 +54,60 @@ class TemplateDialog : DialogFragment() {
 @Composable
 internal fun OutboundFields(
     template: OutboundTemplate, initial: Map<String, String>,
-    onCancel: () -> Unit, onApply: (Map<String, String>) -> Unit
+    onCancel: (() -> Unit)?, onApply: (Map<String, String>) -> Unit
 ) {
-    val values = remember { mutableStateMapOf<String, String>().apply { putAll(initial) } }
-    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(template.title, style = MaterialTheme.typography.titleLarge)
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+    val values = remember(template) { mutableStateMapOf<String, String>().apply { putAll(initial) } }
+    fun update(path: String, value: String) {
+        values[path] = value
+        if (onCancel == null) onApply(values.toMap())
+    }
+    Column(Modifier.fillMaxWidth().padding(if (onCancel == null) 0.dp else 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (onCancel != null) Text(template.title, style = MaterialTheme.typography.titleLarge)
+        Column(if (onCancel == null) Modifier else Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (field in template.fields) {
+                if (!field.visible(values)) continue
                 val value = values.getValue(field.path)
-                if (field.kind == Kind.BOOLEAN) {
+                val label = field.label + if (field.required) " *" else ""
+                if (field.choices.isNotEmpty()) {
+                    var expanded by remember(field.path) { mutableStateOf(false) }
+                    Box(Modifier.fillMaxWidth()) {
+                        OutlinedTextField(value, {}, Modifier.fillMaxWidth(), readOnly = true,
+                            label = { Text(label) }, trailingIcon = { Text("▾") })
+                        Spacer(Modifier.matchParentSize().clickable { expanded = true })
+                        DropdownMenu(expanded, { expanded = false }) {
+                            for (choice in (if (field.required) emptyList() else listOf("")) + field.choices) {
+                                DropdownMenuItem(text = { Text(choice.ifEmpty { "—" }) }, onClick = {
+                                    update(field.path, choice)
+                                    expanded = false
+                                })
+                            }
+                        }
+                    }
+                } else if (field.kind == Kind.BOOLEAN) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(field.label, Modifier.weight(1f))
-                        Switch(value.toBoolean(), { values[field.path] = it.toString() })
+                        Switch(value.toBoolean(), { update(field.path, it.toString()) })
                     }
                 } else {
-                    OutlinedTextField(value, { values[field.path] = it }, Modifier.fillMaxWidth(),
-                        label = { Text(field.label + if (field.required) " *" else "") },
-                        singleLine = true, isError = value.isNotEmpty() && !field.valid(value),
-                        visualTransformation = if (field.kind == Kind.SECRET) PasswordVisualTransformation()
+                    val multiline = field.kind == Kind.PEM || field.kind == Kind.PRIVATE
+                    OutlinedTextField(value, { update(field.path, it) }, Modifier.fillMaxWidth(),
+                        label = { Text(label) }, singleLine = !multiline, maxLines = if (multiline) 6 else 1,
+                        isError = value.isNotEmpty() && !field.valid(value),
+                        visualTransformation = if (field.kind == Kind.SECRET || field.kind == Kind.PRIVATE) PasswordVisualTransformation()
                             else VisualTransformation.None,
                         keyboardOptions = KeyboardOptions(keyboardType = when (field.kind) {
-                            Kind.SECRET -> KeyboardType.Password
+                            Kind.SECRET, Kind.PRIVATE -> KeyboardType.Password
                             Kind.PORT, Kind.INTEGER -> KeyboardType.Number
                             else -> KeyboardType.Text
                         }))
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        if (onCancel != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onCancel) { Text(stringResource(android.R.string.cancel)) }
             Button(onClick = { onApply(values) },
-                enabled = template.fields.all { it.valid(values.getValue(it.path)) }) {
+                enabled = template.fields.all { !it.visible(values) || it.valid(values.getValue(it.path)) }) {
                 Text(stringResource(R.string.apply))
             }
         }

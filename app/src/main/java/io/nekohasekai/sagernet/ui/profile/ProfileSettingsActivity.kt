@@ -65,6 +65,8 @@ import io.nekohasekai.sagernet.ui.ThemedActivity
 import io.nekohasekai.sagernet.ui.compose.NekoTheme
 import io.nekohasekai.sagernet.ui.protocol.ProtocolCatalog
 import io.nekohasekai.sagernet.ui.protocol.OutboundFields
+import io.nekohasekai.sagernet.ui.protocol.OpenVpnPicker
+import moe.matsuri.nb4a.proxy.config.ConfigSettingActivity
 import io.nekohasekai.sagernet.ui.protocol.OutboundTemplate
 import io.nekohasekai.sagernet.widget.ListListener
 import kotlin.properties.Delegates
@@ -323,20 +325,33 @@ abstract class ProfileSettingsActivity<T : AbstractBean>(
             } }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(spec?.title?.removePrefix("@string/")?.replace('_', ' ') ?: "Protocol",
+                val json = values["serverConfig"].orEmpty()
+                var importRevision by remember { mutableIntStateOf(0) }
+                val form = if (spec?.type == "config" && values["isOutboundOnly"] == "true")
+                    OutboundTemplate.typeOf(json)?.let { ProtocolEditors.templates[it] } else null
+                val initial = form?.let { runCatching { it.values(json) }.getOrNull() }
+                Text(form?.title ?: spec?.title?.removePrefix("@string/")?.replace('_', ' ') ?: "Protocol",
                     style = MaterialTheme.typography.titleLarge)
+                if (form?.type == "openvpn-client" && current is ConfigSettingActivity) {
+                    OpenVpnPicker { imported ->
+                        current.replaceDraft(imported)
+                        values["serverConfig"] = imported
+                        importRevision++
+                    }
+                }
                 keys.forEach { key ->
                     if (!visible(spec?.type, key, values)) return@forEach
-                    if (spec?.type == "config" && key == "serverConfig") {
-                        val template = OutboundTemplate.typeOf(DataStore.serverConfig)?.let { ProtocolEditors.templates[it] }
-                        val initial = template?.let { runCatching { it.values(DataStore.serverConfig) }.getOrNull() }
-                        if (template != null && initial != null) {
-                            OutboundFields(template, initial, onCancel = {}) { changed ->
-                                DataStore.serverConfig = template.apply(DataStore.serverConfig, changed)
-                                DataStore.dirty = true
+                    if (form != null && initial != null && key == "isOutboundOnly") return@forEach
+                    if (form != null && initial != null && key == "serverConfig") {
+                        androidx.compose.runtime.key(json, importRevision) {
+                            val update: (Map<String, String>) -> Unit = { changed ->
+                                (current as ConfigSettingActivity).updateDraft(form, changed)
                             }
-                            return@forEach
+                            if (form.type == "usque") {
+                                io.nekohasekai.sagernet.ui.WarpNodeEditor(form, initial, update)
+                            } else OutboundFields(form, initial, onCancel = null, onApply = update)
                         }
+                        return@forEach
                     }
                     val value = values[key] ?: ""
                     if (key in booleanKeys) {

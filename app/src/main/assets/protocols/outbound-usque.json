@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "type": "usque",
+  "title": "Cloudflare WARP · MASQUE",
+  "order": 155,
+  "defaults": {
+    "ip_version": "auto",
+    "port": 443,
+    "http_version": "auto",
+    "congestion": "cubic",
+    "connections": 1,
+    "sni": "consumer-masque.cloudflareclient.com",
+    "mtu": 1280,
+    "keep_alive": 30,
+    "timeout": 6
+  },
+  "fields": [
+    {"path":"account","label":"WARP 账号","kind":"text","required":true},
+    {"path":"ip_version","label":"IP 版本","kind":"text","choices":["auto","4","6"],"required":true},
+    {"path":"endpoint","label":"自定义端点 IP","kind":"text"},
+    {"path":"port","label":"端口","kind":"port","required":true},
+    {"path":"http_version","label":"HTTP 版本","kind":"text","choices":["auto","h3","h2"],"required":true},
+    {"path":"congestion","label":"HTTP/3 拥塞控制","kind":"text","choices":["cubic","bbr","reno"]},
+    {"path":"connections","label":"MASQUE 并行连接数","kind":"integer","choices":["1","2","3","4","5","6","7","8"],"required":true},
+    {"path":"sni","label":"SNI","kind":"text","required":true},
+    {"path":"mtu","label":"MTU","kind":"integer","required":true},
+    {"path":"keep_alive","label":"QUIC 保活间隔","kind":"integer"},
+    {"path":"timeout","label":"握手超时","kind":"integer","required":true}
+  ]
+}

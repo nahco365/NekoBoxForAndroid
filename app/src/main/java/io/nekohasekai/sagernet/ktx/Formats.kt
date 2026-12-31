@@ -183,12 +183,9 @@ suspend fun parseProxies(text: String): List<AbstractBean> {
                 Logs.w(it)
             }
         } else if (startsWith("naive+")) {
-            Logs.d("Try parse naive link: $this")
             runCatching {
                 entities.add(parseNaive(this))
-            }.onFailure {
-                Logs.w(it)
-            }
+            }.onFailure { Logs.w("Invalid NaiveProxy link") }
         } else if (startsWith("hysteria://")) {
             Logs.d("Try parse hysteria1 link: $this")
             runCatching {
