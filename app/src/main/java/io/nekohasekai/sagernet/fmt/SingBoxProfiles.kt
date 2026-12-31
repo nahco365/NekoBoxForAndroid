@@ -4,9 +4,29 @@ import com.google.gson.JsonObject
 
 /** The core keeps endpoints and ordinary outbounds in separate registries. */
 internal object SingBoxProfiles {
-    val endpoints = setOf("openvpn-client", "openconnect", "wireguard", "masque-client")
-    val clients = endpoints + "snell"
-    private val nonProfiles = setOf("dns", "block", "direct", "selector", "urltest", "bridge", "openvpn-server", "masque-server", "tailscale", "naive")
+    // Metadata for ConfigBean nodes only. Adding a form never enables a core protocol.
+    private data class Client(
+        val title: String? = null,
+        val endpoint: Boolean = false,
+        val standalone: Boolean = true
+    )
+
+    private val registry = mapOf(
+        "snell" to Client("Snell"),
+        "openvpn-client" to Client("OpenVPN", endpoint = true),
+        "openconnect" to Client("OpenConnect", endpoint = true),
+        "wireguard" to Client(endpoint = true),
+        "masque-client" to Client("MASQUE", endpoint = true),
+        "usque" to Client("WARP · MASQUE", standalone = false)
+    )
+
+    val endpoints = registry.filterValues { it.endpoint }.keys
+    val standaloneTypes = registry.filterValues { it.standalone }.keys
+    val excludedClients = setOf("naive", "tailscale", "openvpn-server", "masque-server", "bridge")
+    private val nonProfiles = excludedClients + setOf("dns", "block", "direct", "selector", "urltest")
+
+    @JvmStatic
+    fun displayType(type: String): String = registry[type]?.title ?: "$type (sing-box)"
 
     fun entries(root: JsonObject): List<JsonObject> {
         fun entriesIn(key: String) = root[key]?.takeIf { it.isJsonArray }?.asJsonArray?.toList().orEmpty()

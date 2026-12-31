@@ -8,6 +8,20 @@ import org.junit.Test
 import java.io.File
 
 class NativeClientsTest {
+    @Test fun clientRoutingAndDisplayNamesStayCompatible() {
+        val endpoints = setOf("openvpn-client", "openconnect", "wireguard", "masque-client")
+        assertEquals(endpoints, SingBoxProfiles.endpoints)
+        assertEquals(endpoints + "snell", SingBoxProfiles.standaloneTypes)
+        assertTrue(SingBoxProfiles.excludedClients.intersect(SingBoxProfiles.standaloneTypes).isEmpty())
+        assertEquals("WARP · MASQUE", SingBoxProfiles.displayType("usque"))
+        assertEquals("wireguard (sing-box)", SingBoxProfiles.displayType("wireguard"))
+        assertEquals("other (sing-box)", SingBoxProfiles.displayType("other"))
+        assertEquals("Snell", SingBoxProfiles.displayType("snell"))
+        assertEquals("OpenVPN", SingBoxProfiles.displayType("openvpn-client"))
+        assertEquals("OpenConnect", SingBoxProfiles.displayType("openconnect"))
+        assertEquals("MASQUE", SingBoxProfiles.displayType("masque-client"))
+    }
+
     private fun template(type: String) = OutboundTemplate.parse(
         File("src/main/assets/protocols/outbound-$type.json").readText()
     )

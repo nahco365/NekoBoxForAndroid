@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "type": "http",
+  "title": "HTTP / HTTPS (JSON)",
+  "order": 21,
+  "defaults": {
+    "server_port": 443,
+    "tls": { "enabled": true }
+  },
+  "fields": [
+    { "path": "server", "label": "服务器", "kind": "text", "required": true },
+    { "path": "server_port", "label": "端口", "kind": "port", "required": true },
+    { "path": "username", "label": "用户名", "kind": "text" },
+    { "path": "password", "label": "密码", "kind": "secret" },
+    { "path": "tls.enabled", "label": "启用 TLS", "kind": "boolean", "required": true },
+    { "path": "tls.server_name", "label": "服务器名称 (SNI)", "kind": "text", "when": "tls.enabled=true" }
+  ]
+}

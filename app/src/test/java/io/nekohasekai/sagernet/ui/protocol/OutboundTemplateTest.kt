@@ -12,7 +12,7 @@ class OutboundTemplateTest {
     private fun bundled(): Map<String, ProtocolSpec> {
         val files = java.io.File("src/main/assets/protocols").listFiles().orEmpty()
         val definitions = files.filter { it.extension == "json" }.map { file ->
-            file.inputStream().use(ProtocolSpec::read)
+            file.inputStream().use(ProtocolSpec::read).also { assertEquals(file.name, it.filename) }
         }
         return definitions.associateBy { it.filename }.also { assertEquals(definitions.size, it.size) }
     }
@@ -76,6 +76,31 @@ class OutboundTemplateTest {
         assertEquals("a\"b", out["password"].asString)
         assertFalse(out.has("username"))
         assertEquals("socks", out["type"].asString)
+    }
+
+    @Test fun httpExampleImportsAlongsideNativeAndRemovesHiddenSni() {
+        val spec = requireNotNull(javaClass.getResourceAsStream("/protocols/outbound-http.json"))
+            .use(ProtocolSpec::read)
+        val base = bundled()
+        ProtocolSnapshot(base, emptyMap()).validate(spec)
+        val installed = ProtocolSnapshot(base, mapOf(spec.filename to spec))
+        assertEquals(listOf("http.json", "outbound-http.json"),
+            installed.entries.filter { it.type == "http" }.map { it.filename })
+        val form = installed.templates.getValue("http")
+        val json = form.initialJson()
+        val values = form.values(json) + mapOf("server" to "proxy.example", "tls.server_name" to "proxy.example")
+        val enabled = form.apply(json, values)
+        assertEquals(values, form.values(enabled))
+        val disabled = form.apply(enabled, values + ("tls.enabled" to "false"))
+        val tls = JsonParser.parseString(disabled).asJsonObject.getAsJsonObject("tls")
+        assertFalse(tls["enabled"].asBoolean)
+        assertFalse(tls.has("server_name"))
+    }
+
+    @Test fun managedWarpTemplateCannotBeOverridden() {
+        val base = bundled()
+        val warp = base.getValue("outbound-usque.json")
+        assertTrue(runCatching { ProtocolSnapshot(base, emptyMap()).validate(warp) }.isFailure)
     }
 
     @Test fun invalidPortsAndMissingRequiredFieldsAreRejected() {
