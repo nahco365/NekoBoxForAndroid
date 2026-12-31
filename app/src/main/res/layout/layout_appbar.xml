@@ -5,9 +5,10 @@
     android:layout_width="match_parent"
     android:layout_height="?attr/actionBarSize"
     android:background="?attr/colorPrimary"
-    android:elevation="4dp">
+    android:stateListAnimator="@null"
+    app:elevation="0dp">
 
-    <com.google.android.material.appbar.MaterialToolbar
+    <io.nekohasekai.sagernet.widget.PaletteToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="match_parent"

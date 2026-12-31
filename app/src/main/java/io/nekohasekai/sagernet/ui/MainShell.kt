@@ -13,6 +13,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -46,6 +47,7 @@ internal enum class MainPage(val route: String, val title: Int, val icon: Int, v
 internal class MainNavigation {
     var showDashboard by mutableStateOf(false)
     var showControls by mutableStateOf(false)
+    var compactScrolled by mutableStateOf(false)
     var drawerVisible = false
 
     // Import intents can arrive before the first composition installs the graph.
@@ -80,7 +82,21 @@ internal fun MainActivity.MainShell(
     val scope = rememberCoroutineScope()
     val visible = drawer.isOpen || drawer.targetValue == DrawerValue.Open
     val selectedFocus = remember { FocusRequester() }
+    val colors = MaterialTheme.colorScheme
+    val compact = route == home && DataStore.activeCompactMode
+    val statusColor = when {
+        !compact -> colors.primary
+        navigation.compactScrolled -> colors.surface
+        else -> colors.surfaceContainerLow
+    }
+    val showDock = route == home || (navigation.showControls && !DataStore.activeCompactMode)
+    val navigationColor = when {
+        showDock && controls.service.connected && controls.expanded -> colors.primary
+        route == home -> colors.surfaceContainerLow
+        else -> colors.surface
+    }
     SideEffect {
+        systemBars.update(statusColor.toArgb(), navigationColor.toArgb())
         navigation.drawerVisible = visible
         controls.visible = route == home || navigation.showControls
     }
