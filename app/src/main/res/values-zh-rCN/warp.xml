@@ -64,7 +64,12 @@
     <string name="warp_h3">测试 HTTP/3</string>
     <string name="warp_h2_ok">HTTP/2 隧道握手成功，已关闭。</string>
     <string name="warp_h3_ok">HTTP/3 隧道握手成功，已关闭。</string>
-    <string name="warp_test_failed">隧道握手失败或超时，请检查网络或尝试另一种传输协议。</string>
+    <string name="warp_test_failed">WARP 隧道握手失败，请检查网络和端点。</string>
+    <string name="warp_no_endpoint">没有匹配的端点，请检查 IP 版本和自定义端点。</string>
+    <string name="warp_pin_error">服务端公钥与账号记录不匹配，已停止连接。请核对端点和账号。</string>
+    <string name="warp_auth_error">服务端拒绝了设备认证，请检查 WARP 账号。</string>
+    <string name="warp_connect_timeout">WARP 连接超时，请检查网络或尝试其他端点。</string>
+    <string name="warp_no_datagrams">端点不支持 HTTP/3 数据报，请尝试 HTTP/2。</string>
     <string name="warp_unreadable">无法读取此账户的本地凭据。</string>
     <string name="warp_forget">移除本地账户</string>
     <string name="warp_forget_message">将永久删除账户 %1$s 的本机凭据，无法撤销。此操作不会注销远端设备或解绑许可证。</string>

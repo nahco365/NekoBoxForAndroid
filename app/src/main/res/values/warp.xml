@@ -65,6 +65,11 @@
     <string name="warp_h2_ok">HTTP/2 handshake succeeded. Tunnel closed.</string>
     <string name="warp_h3_ok">HTTP/3 handshake succeeded. Tunnel closed.</string>
     <string name="warp_test_failed">Handshake failed or timed out. Check connectivity or try the other transport.</string>
+    <string name="warp_no_endpoint">No matching endpoint. Check the IP version and custom endpoint.</string>
+    <string name="warp_pin_error">The endpoint key does not match the account. Check the endpoint and account.</string>
+    <string name="warp_auth_error">The server rejected device authentication. Check the WARP account.</string>
+    <string name="warp_connect_timeout">WARP connection timed out. Check your network or try another endpoint.</string>
+    <string name="warp_no_datagrams">HTTP/3 datagrams unavailable. Try HTTP/2.</string>
     <string name="warp_unreadable">Cannot read credentials for this account.</string>
     <string name="warp_forget">Remove local account</string>
     <string name="warp_forget_message">Permanently delete local credentials for %1$s? This cannot be undone. The remote device and license binding will remain.</string>

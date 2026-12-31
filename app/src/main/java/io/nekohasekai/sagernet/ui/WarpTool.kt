@@ -29,6 +29,24 @@ import moe.matsuri.nb4a.proxy.config.ConfigBean
 
 private val warpLock = Mutex()
 
+internal fun warpTestFailure(context: android.content.Context, reason: String): String {
+    val message = when {
+        "pin mismatch" in reason -> R.string.warp_pin_error
+        "client certificate rejected" in reason || "HTTP 403" in reason || "HTTP 401" in reason -> R.string.warp_auth_error
+        "no matching endpoint" in reason -> R.string.warp_no_endpoint
+        "invalid device data" in reason -> R.string.warp_unreadable
+        "timeout" in reason || "deadline exceeded" in reason -> R.string.warp_connect_timeout
+        "datagrams unavailable" in reason -> R.string.warp_no_datagrams
+        else -> R.string.warp_test_failed
+    }
+    // Only include known protocol labels and numeric status codes, never raw exceptions.
+    val paths = Regex("""h([23])/v([46])(?: (TCP|TLS|UDP|QUIC|SETTINGS|CONNECT))?(?: HTTP (\d{3}))?""").findAll(reason).map {
+        val (http, ip, stage, status) = it.destructured
+        listOf("HTTP/$http IPv$ip", stage, status).filter { it.isNotEmpty() }.joinToString(" ")
+    }.joinToString(" · ")
+    return context.getString(message) + if (paths.isBlank()) "" else "\n$paths"
+}
+
 @Composable
 internal fun WarpTool(open: () -> Unit) {
     var consent by rememberSaveable { mutableStateOf(false) }
@@ -124,8 +142,9 @@ internal fun WarpConfiguration(back: () -> Unit) {
                 notifyResult(result)
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                notifyResult(context.getString(failure))
+            } catch (e: Exception) {
+                notifyResult(if (failure == R.string.warp_test_failed)
+                    warpTestFailure(context, e.message.orEmpty()) else context.getString(failure))
             } finally {
                 refresh(account.id)
             }

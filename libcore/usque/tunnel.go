@@ -3,13 +3,16 @@ package usque
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/netip"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	connectip "github.com/Diniboy1123/connect-ip-go"
@@ -110,37 +113,169 @@ func (s Settings) Connect(ctx context.Context, data []byte, via N.Dialer) (*Tunn
 		return nil, invalidDevice
 	}
 	d, _ := decode(data)
-	for _, h := range []string{"h3", "h2"} {
-		if s.HTTP != "auto" && h != s.HTTP {
-			continue
-		}
-		addresses := []string{d.EndpointV4, d.EndpointV6}
-		if h == "h2" {
-			v4 := d.EndpointH2V4
-			if v4 == "" {
-				v4 = config.DefaultEndpointH2V4
-			}
-			addresses = []string{v4, d.EndpointH2V6}
-		}
-		if s.Endpoint != "" {
-			addresses = []string{s.Endpoint}
-		}
-		for _, a := range addresses {
-			ip, err := netip.ParseAddr(a)
-			if err != nil || !s.accept(ip) {
+	var targets []target
+	// Start the other transport before waiting for an unreachable address family.
+	for _, v6 := range []bool{false, true} {
+		for _, h := range []string{"h3", "h2"} {
+			if s.HTTP != "auto" && h != s.HTTP {
 				continue
 			}
-			if ctx.Err() != nil {
-				return nil, ctx.Err()
+			addresses := []string{d.EndpointV4, d.EndpointV6}
+			if h == "h2" {
+				v4 := d.EndpointH2V4
+				if v4 == "" {
+					v4 = config.DefaultEndpointH2V4
+				}
+				addresses = []string{v4, d.EndpointH2V6}
 			}
-			t, err := s.connectOne(ctx, d.PrivateKey, d.EndpointPubKey, netip.AddrPortFrom(ip, s.Port), h, connectURI, via)
-			if err == nil {
-				return t, nil
+			if s.Endpoint != "" {
+				addresses = []string{s.Endpoint}
+			}
+			for _, a := range addresses {
+				ip, err := netip.ParseAddr(a)
+				if err != nil || !s.accept(ip) || ip.Is6() != v6 {
+					continue
+				}
+				targets = append(targets, target{netip.AddrPortFrom(ip, s.Port), h})
 			}
 		}
 	}
-	return nil, errors.New("warp: no reachable MASQUE endpoint")
+	if len(targets) == 0 {
+		return nil, errors.New("warp: no matching endpoint")
+	}
+	return raceTargets(ctx, targets, func(attempt context.Context, t target) (*Tunnel, error) {
+		return s.connectOne(attempt, d.PrivateKey, d.EndpointPubKey, t.addr, t.http, connectURI, via)
+	})
 }
+
+type target struct {
+	addr netip.AddrPort
+	http string
+}
+
+type handshakeError struct {
+	stage string
+	cause error
+}
+
+func (e *handshakeError) Error() string { return e.stage + " " + failureReason(e.cause) }
+func (e *handshakeError) Unwrap() error { return e.cause }
+
+// Give the preferred transport a head start. Only a successful CONNECT wins.
+// Each attempt has its own lifetime so losing sockets close without killing the winner.
+func raceTargets(ctx context.Context, targets []target, dial func(context.Context, target) (*Tunnel, error)) (*Tunnel, error) {
+	type result struct {
+		idx    int
+		tunnel *Tunnel
+		err    error
+	}
+	results := make(chan result)
+	finished := make(chan struct{})
+	defer close(finished)
+	cancels := make([]context.CancelFunc, len(targets))
+	winner := -1
+	defer func() {
+		for i, cancel := range cancels {
+			if i != winner && cancel != nil {
+				cancel()
+			}
+		}
+	}()
+	var next, pending int
+	start := func() {
+		i := next
+		next++
+		pending++
+		attempt, cancel := context.WithCancel(ctx)
+		cancels[i] = cancel
+		go func() {
+			link, err := dial(attempt, targets[i])
+			select {
+			case results <- result{i, link, err}:
+			case <-finished:
+				if link != nil {
+					link.Close()
+				}
+			}
+		}()
+	}
+	const delay = 300 * time.Millisecond
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	start()
+	failures := make([]string, len(targets))
+	for pending > 0 {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-timer.C:
+			if next < len(targets) {
+				start()
+				timer.Reset(delay)
+			}
+		case res := <-results:
+			pending--
+			if res.err == nil {
+				winner = res.idx
+				closeLink := res.tunnel.Close
+				res.tunnel.Close = sync.OnceFunc(func() { cancels[res.idx](); closeLink() })
+				return res.tunnel, nil
+			}
+			cancels[res.idx]()
+			t := targets[res.idx]
+			family := "4"
+			if t.addr.Addr().Is6() {
+				family = "6"
+			}
+			failures[res.idx] = t.http + "/v" + family + " " + failureReason(res.err)
+			if next < len(targets) && pending == 0 {
+				start()
+				timer.Reset(delay)
+			}
+		}
+	}
+	return nil, errors.New("warp: " + strings.Join(failures, ", "))
+}
+
+// Never propagate account data, URLs or arbitrary transport errors to Android.
+func failureReason(err error) string {
+	var stage *handshakeError
+	var cert x509.CertificateInvalidError
+	var timeout net.Error
+	var status rejectedStatus
+	switch {
+	case errors.As(err, &stage):
+		return stage.Error()
+	case errors.As(err, &cert):
+		return "pin mismatch"
+	case errors.As(err, &status):
+		return status.Error()
+	case errors.Is(err, context.DeadlineExceeded) || errors.As(err, &timeout) && timeout.Timeout():
+		return "timeout"
+	case errors.Is(err, context.Canceled):
+		return "canceled"
+	case strings.Contains(err.Error(), "tls: access denied"), strings.Contains(err.Error(), "bad certificate"):
+		return "client certificate rejected"
+	case errors.Is(err, syscall.ECONNRESET):
+		return "reset"
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return "refused"
+	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
+		return "closed"
+	case strings.Contains(err.Error(), "network is unreachable"):
+		return "network unreachable"
+	case errors.Is(err, errDatagrams):
+		return "datagrams unavailable"
+	default:
+		return "connection failed"
+	}
+}
+
+type rejectedStatus int
+
+func (status rejectedStatus) Error() string { return fmt.Sprintf("HTTP %d", status) }
+
+var errDatagrams = errors.New("warp: HTTP/3 datagrams unavailable")
 
 func (s Settings) connectOne(parent context.Context, private, peer string, addr netip.AddrPort, h, uri string, via N.Dialer) (*Tunnel, error) {
 	cfg, err := TLSConfig(private, peer, s.SNI)
@@ -155,13 +290,29 @@ func (s Settings) connectOne(parent context.Context, private, peer string, addr 
 		t, err = openH2(ctx, cfg, endpoint, uri, via)
 	} else {
 		t, err = s.openH3(ctx, cfg, endpoint, uri, via)
+		// The WARP edge can reject the first response with a QUIC protocol
+		// violation. Retry once within the same handshake deadline as USQUE does.
+		if errors.Is(err, errRetryH3) && ctx.Err() == nil {
+			t, err = s.openH3(ctx, cfg, endpoint, uri, via)
+		}
 	}
-	if !timer.Stop() || ctx.Err() != nil || err != nil {
+	expired := !timer.Stop()
+	if expired || ctx.Err() != nil || err != nil {
 		cancel()
 		if t != nil {
 			t.Close()
 		}
-		return nil, errors.New("warp: CONNECT-IP handshake failed")
+		if expired {
+			var stage *handshakeError
+			if errors.As(err, &stage) {
+				return nil, &handshakeError{stage.stage, context.DeadlineExceeded}
+			}
+			return nil, context.DeadlineExceeded
+		}
+		if err != nil {
+			return nil, err
+		}
+		return nil, ctx.Err()
 	}
 	release := t.Close
 	t.Close = sync.OnceFunc(func() { cancel(); release() })
@@ -174,12 +325,25 @@ func openH2(ctx context.Context, cfg *tls.Config, endpoint M.Socksaddr, uri stri
 	cfg.NextProtos = []string{"h2"}
 	raw, err := via.DialContext(ctx, N.NetworkTCP, endpoint)
 	if err != nil {
-		return nil, err
+		return nil, &handshakeError{"TCP", err}
 	}
 	stop := context.AfterFunc(ctx, func() { raw.Close() })
 	defer stop()
-	tr := &http.Transport{ForceAttemptHTTP2: true, DisableCompression: true, TLSClientConfig: cfg,
-		DialContext: func(context.Context, string, string) (net.Conn, error) { return raw, nil }}
+	// Negotiate h2 directly on the protected socket. Never send CONNECT over
+	// HTTP/1.1 when the endpoint did not advertise the required protocol.
+	secure := tls.Client(raw, cfg)
+	if err := secure.HandshakeContext(ctx); err != nil {
+		raw.Close()
+		return nil, &handshakeError{"TLS", err}
+	}
+	if secure.ConnectionState().NegotiatedProtocol != "h2" {
+		raw.Close()
+		return nil, &handshakeError{"TLS", errors.New("missing h2")}
+	}
+	protocols := new(http.Protocols)
+	protocols.SetHTTP2(true)
+	tr := &http.Transport{Protocols: protocols, DisableCompression: true,
+		DialTLSContext: func(context.Context, string, string) (net.Conn, error) { return secure, nil }}
 	headers := http.Header{"User-Agent": {""}, "Cf-Connect-Proto": {"cf-connect-ip"}, "Pq-Enabled": {"false"}}
 	client := &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	c, rsp, err := connectip.DialH2(ctx, client, uritemplate.MustNew(uri), headers)
@@ -188,26 +352,34 @@ func openH2(ctx context.Context, cfg *tls.Config, endpoint M.Socksaddr, uri stri
 		if c != nil {
 			c.Close()
 		}
-		return nil, errors.New("warp: HTTP/2 rejected")
+		if rsp != nil && rsp.StatusCode != 200 {
+			return nil, rejectedStatus(rsp.StatusCode)
+		}
+		if err != nil {
+			return nil, &handshakeError{"CONNECT", err}
+		}
+		return nil, &handshakeError{"CONNECT", errors.New("warp: HTTP/2 rejected")}
 	}
 	c.SetAllowAnyRoute(true)
 	return &Tunnel{Read: c.ReadPacketZeroCopy, Write: func(packet []byte) error { _, err := c.WritePacket(packet); return err },
 		Close: func() { raw.Close(); c.Close(); tr.CloseIdleConnections() }}, nil
 }
 
+var errRetryH3 = errors.New("warp: HTTP/3 protocol violation")
+
 func (s Settings) openH3(ctx context.Context, cfg *tls.Config, endpoint M.Socksaddr, uri string, via N.Dialer) (*Tunnel, error) {
 	pc, err := via.ListenPacket(ctx, endpoint)
 	if err != nil {
-		return nil, err
+		return nil, &handshakeError{"UDP", err}
 	}
 	transport := &quic.Transport{Conn: pc, ConnectionIDLength: 20}
 	shutdown := sync.OnceFunc(func() { pc.Close(); transport.Close() })
 	stop := context.AfterFunc(ctx, shutdown)
 	defer stop()
-	conn, err := transport.Dial(ctx, endpoint.UDPAddr(), cfg, &quic.Config{EnableDatagrams: true, InitialPacketSize: 1400, KeepAlivePeriod: time.Duration(s.KeepAlive) * time.Second})
+	conn, err := transport.Dial(ctx, endpoint.UDPAddr(), cfg, &quic.Config{EnableDatagrams: true, InitialPacketSize: max(1350, uint16(s.MTU)+50), KeepAlivePeriod: time.Duration(s.KeepAlive) * time.Second})
 	if err != nil {
 		shutdown()
-		return nil, err
+		return nil, &handshakeError{"QUIC", err}
 	}
 	if s.Congestion == "bbr" {
 		conn.SetCongestionControl(bbr.NewBbrSenderWithProfile(conn.InitialPacketSize(), bbr.ProfileStandard))
@@ -216,7 +388,21 @@ func (s Settings) openH3(ctx context.Context, cfg *tls.Config, endpoint M.Socksa
 	}
 	tr := &http3.Transport{EnableDatagrams: true, DisableCompression: true, AdditionalSettings: map[uint64]uint64{0x276: 1}}
 	closeAll := sync.OnceFunc(func() { conn.CloseWithError(0, ""); shutdown(); tr.Close() })
-	stream, err := tr.NewClientConn(conn).OpenRequestStream(ctx)
+	client := tr.NewClientConn(conn)
+	select {
+	case <-ctx.Done():
+		closeAll()
+		return nil, &handshakeError{"SETTINGS", ctx.Err()}
+	case <-client.Context().Done():
+		closeAll()
+		return nil, &handshakeError{"SETTINGS", net.ErrClosed}
+	case <-client.ReceivedSettings():
+		if !client.Settings().EnableDatagrams {
+			closeAll()
+			return nil, errDatagrams
+		}
+	}
+	stream, err := client.OpenRequestStream(ctx)
 	if err != nil {
 		closeAll()
 		return nil, err
@@ -236,7 +422,13 @@ func (s Settings) openH3(ctx context.Context, cfg *tls.Config, endpoint M.Socksa
 	rsp, err := stream.ReadResponse()
 	if err != nil || rsp.StatusCode != 200 {
 		closeAll()
-		return nil, errors.New("warp: HTTP/3 rejected")
+		if err != nil {
+			if strings.Contains(err.Error(), "PROTOCOL_VIOLATION") {
+				return nil, errRetryH3
+			}
+			return nil, &handshakeError{"CONNECT", err}
+		}
+		return nil, rejectedStatus(rsp.StatusCode)
 	}
 	// WARP uses context ID zero for IP datagrams. Drain the control stream
 	// so FIN and connection errors retire the session even while idle.
