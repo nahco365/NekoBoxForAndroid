@@ -221,7 +221,6 @@ private fun DockStatus(state: ConnectionState, prefix: String, open: Boolean, te
         else -> stringResource(R.string.vpn_connected)
     }
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        HorizontalDivider(Modifier.width(222.dp), color = foreground.copy(alpha = .15f))
         TextButton(onClick = test, enabled = open && !state.testing,
             modifier = Modifier.fillMaxWidth().testTag(prefix + "status")) {
             Text(status, color = foreground, maxLines = 1, overflow = TextOverflow.Ellipsis,

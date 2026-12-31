@@ -4,6 +4,8 @@ import android.text.format.Formatter
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -11,9 +13,14 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,12 +30,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
@@ -36,7 +47,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import androidx.compose.ui.zIndex
 import io.nekohasekai.sagernet.GroupOrder
 import io.nekohasekai.sagernet.R
@@ -81,6 +95,10 @@ internal fun CompactProfilesScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val currentGroup = model.groups.firstOrNull { it.id == model.currentId }
+    val pager = rememberPagerState(initialPage = model.groups.indexOfFirst { it.id == model.currentId }.coerceAtLeast(0)) {
+        model.groups.size
+    }
+    val motion = remember(pager) { GroupMotion(pager) }
     val currentSubscription = currentGroup?.subscription
     val currentDelay = currentSubscription?.autoUpdateDelay ?: 1440
     val updateChoices = listOf(0 to "\u5173\u95ed", 360 to "6 \u5c0f\u65f6", 720 to "12 \u5c0f\u65f6", 1440 to "24 \u5c0f\u65f6", 4320 to "3 \u5929", 10080 to "7 \u5929")
@@ -154,7 +172,7 @@ internal fun CompactProfilesScreen(
                     }
                 }
                 Box(Modifier.weight(1f)) {
-                    ProfilesScreen(model, controls, actions, compact = true, compactScrolled = {
+                    ProfilesScreen(model, controls, actions, compactMotion = motion, compactScrolled = {
                         listScrolled = it
                         onScrollChanged(it)
                     })
@@ -257,11 +275,14 @@ internal fun CompactProfilesScreen(
                         }
                         HorizontalDivider(color = colors.outlineVariant)
                         LazyColumn(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            items(model.groups, key = { it.id }) { group ->
+                            itemsIndexed(model.groups, key = { _, group -> group.id }) { index, group ->
                                 val active = group.id == model.currentId
                                 val count = model.pages[group.id]?.rows?.size ?: 0
                                 Surface(
-                                    onClick = { model.selectGroup(group); drawerOpen = false },
+                                    onClick = {
+                                        drawerOpen = false
+                                        scope.launch { motion.select(index, model) }
+                                    },
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(12.dp),
                                     color = if (active) colors.primaryContainer else Color.Transparent,
@@ -345,10 +366,109 @@ internal fun CompactProfilesScreen(
     )
 }
 
+// Only taps use a short crossfade. A touch drag takes over the pager's scroll
+// mutation and the original full-width gesture immediately resumes.
+internal class GroupMotion(val pager: PagerState) {
+    private class Slide(val from: Int, val to: Int, val start: Float, val initialBlend: Float) {
+        var fraction by mutableFloatStateOf(0f)
+        val blend get() = initialBlend + (1f - initialBlend) * fraction
+    }
+
+    private var slide by mutableStateOf<Slide?>(null)
+
+    val position: Float
+        get() = slide?.let { it.start + (it.to - it.start) * it.fraction }
+            ?: (pager.currentPage + pager.currentPageOffsetFraction)
+
+    suspend fun select(index: Int, model: ProfileCatalog) {
+        val group = model.groups.getOrNull(index) ?: return
+        if (index == slide?.to || (index == pager.currentPage && !pager.isScrollInProgress)) return
+        val previous = slide
+        val reverse = if (previous?.from == index) 1f - previous.blend else 0f
+        val next = Slide(pager.currentPage, index, position, reverse)
+        model.load(group)
+        pager.scroll {
+            if (model.groups.getOrNull(index)?.id != group.id) return@scroll
+            slide = next
+            try {
+                with(pager) {
+                    this@scroll.updateTargetPage(index)
+                    this@scroll.updateCurrentPage(index)
+                }
+                animate(0f, 1f, animationSpec = spring(dampingRatio = 1f, stiffness = 1650f)) { value, _ ->
+                    next.fraction = value
+                }
+            } finally {
+                slide = null
+            }
+        }
+    }
+
+    // Use the page spring for centering too. An independent animateScrollTo
+    // consumes the next tap just to stop the tab strip's own animation.
+    suspend fun followTabs(scroll: ScrollState, widths: List<Int>) {
+        var previous: Slide? = null
+        var origin = 0
+        snapshotFlow {
+            val active = slide
+            val (left, width) = widths.tabBounds(active?.to?.toFloat() ?: position)
+            val center = (left + (width - scroll.viewportSize) / 2).coerceIn(0, scroll.maxValue)
+            Triple(active, active?.fraction ?: 1f, center)
+        }.collect { (active, fraction, center) ->
+            if (active !== previous) origin = scroll.value
+            previous = active
+            if (!scroll.isScrollInProgress) {
+                val x = origin + (center - origin) * fraction
+                scroll.dispatchRawDelta(x.roundToInt().toFloat() - scroll.value)
+            }
+        }
+    }
+
+    fun layer(index: Int, direction: LayoutDirection) = Modifier.graphicsLayer {
+        val active = slide
+        if (active == null || active.to == active.from) {
+            alpha = 1f
+            translationX = 0f
+        } else {
+            val progress = active.blend
+            val sign = if (direction == LayoutDirection.Rtl) -1f else 1f
+            val travel = minOf(48.dp.toPx(), size.width * .132f) *
+                (if (active.to > active.from) sign else -sign)
+            when (index) {
+                active.to -> {
+                    // A distant source is already outside the pager's retained window.
+                    val base = if (kotlin.math.abs(active.to - active.from) > 2) .55f else 0f
+                    alpha = base + (1f - base) * progress
+                    translationX = travel * (1f - progress)
+                }
+                active.from -> {
+                    alpha = 1f - progress
+                    translationX = sign * (active.to - index) * size.width - travel * progress
+                }
+                else -> {
+                    alpha = 0f
+                    translationX = 0f
+                }
+            }
+        }
+    }
+}
+
+private fun List<Int>.tabBounds(page: Float): Pair<Int, Int> {
+    val position = page.coerceIn(0f, lastIndex.toFloat())
+    val i = position.toInt()
+    val fraction = position - i
+    var left = 0
+    for (j in 0 until i) left += this[j]
+    val width = this[i]
+    val next = this[(i + 1).coerceAtMost(lastIndex)]
+    return left + (width * fraction).roundToInt() to width + ((next - width) * fraction).roundToInt()
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 internal fun ProfilesScreen(model: ProfileCatalog, controls: ConnectionState?, actions: ProfileActions,
-    compact: Boolean = false, compactScrolled: (Boolean) -> Unit = {}) {
+    compactMotion: GroupMotion? = null, compactScrolled: (Boolean) -> Unit = {}) {
     val groups = model.groups
     val prefix = LocalContext.current.packageName + ":id/"
     val colors = MaterialTheme.colorScheme
@@ -360,7 +480,8 @@ internal fun ProfilesScreen(model: ProfileCatalog, controls: ConnectionState?, a
             return@Surface
         }
         val current = groups.indexOfFirst { it.id == model.currentId }.coerceAtLeast(0)
-        val pager = rememberPagerState(initialPage = current) { groups.size }
+        val pager = compactMotion?.pager ?: rememberPagerState(initialPage = current) { groups.size }
+        val motion = compactMotion ?: remember(pager) { GroupMotion(pager) }
         val scope = rememberCoroutineScope()
         LaunchedEffect(groups, model.currentId) {
             if (pager.currentPage != current) pager.scrollToPage(current)
@@ -373,26 +494,31 @@ internal fun ProfilesScreen(model: ProfileCatalog, controls: ConnectionState?, a
             }
         }
         Column {
-            if (groups.size > 1 && !compact) {
-                PrimaryScrollableTabRow(
-                    selectedTabIndex = pager.currentPage.coerceIn(groups.indices),
-                    modifier = Modifier.fillMaxWidth().testTag(prefix + "group_tab"),
-                    edgePadding = 0.dp,
-                    containerColor = colors.primary,
-                    contentColor = colors.onPrimary,
-                    divider = {},
-                    indicator = {}
-                ) {
-                    groups.forEachIndexed { index, group ->
-                        val selected = pager.currentPage == index
-                        Tab(selected = selected,
-                            modifier = (if (selected) Modifier.groupTabCorners(listBackground) else Modifier)
-                                .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-                                .background(if (selected) listBackground else colors.primary),
-                            selectedContentColor = colors.onSurface,
-                            unselectedContentColor = colors.onPrimary,
-                            onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                            text = { Text(group.displayName(), maxLines = 1, overflow = TextOverflow.Ellipsis) })
+            if (groups.size > 1 && compactMotion == null) {
+                val scroll = rememberScrollState()
+                val widths = remember(groups) { List(groups.size) { 0 }.toMutableStateList() }
+                val selectedIndex by remember(motion, groups) {
+                    derivedStateOf { motion.position.roundToInt().coerceIn(groups.indices) }
+                }
+                val shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
+                LaunchedEffect(motion, scroll, groups) { motion.followTabs(scroll, widths) }
+                Box(Modifier.fillMaxWidth().background(colors.primary)
+                    .testTag(prefix + "group_tab").horizontalScroll(scroll)) {
+                    Spacer(Modifier.matchParentSize().layout { measurable, constraints ->
+                        val (x, width) = widths.tabBounds(motion.position)
+                        val child = measurable.measure(Constraints.fixed(width, constraints.maxHeight))
+                        layout(constraints.maxWidth, child.height) { child.placeRelative(x, 0) }
+                    }.groupTabCorners(listBackground).background(listBackground, shape))
+                    Row(Modifier.selectableGroup()) {
+                        groups.forEachIndexed { index, group ->
+                            Tab(selected = selectedIndex == index,
+                                modifier = Modifier.widthIn(min = 90.dp).onSizeChanged { widths[index] = it.width }
+                                    .clip(shape),
+                                selectedContentColor = colors.onSurface,
+                                unselectedContentColor = colors.onPrimary,
+                                onClick = { scope.launch { motion.select(index, model) } },
+                                text = { Text(group.displayName(), maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                        }
                     }
                 }
             }
@@ -401,8 +527,9 @@ internal fun ProfilesScreen(model: ProfileCatalog, controls: ConnectionState?, a
                 val group = groups[index]
                 // Keep an adjacent list ready without building distant cards during a fling.
                 var ready by remember(group.id) { mutableStateOf(index == current) }
-                LaunchedEffect(group.id, current) {
-                    if (!ready && index != current) {
+                val target by remember(pager, index) { derivedStateOf { pager.targetPage == index } }
+                LaunchedEffect(group.id, current, target) {
+                    if (!ready && !target && index != current) {
                         // A second offscreen slot keeps the previous neighbor alive on a round trip.
                         if (kotlin.math.abs(index - current) > 1) return@LaunchedEffect
                         kotlinx.coroutines.delay(if (index > current) 350L else 650L)
@@ -413,12 +540,14 @@ internal fun ProfilesScreen(model: ProfileCatalog, controls: ConnectionState?, a
                 }
                 val page by remember(group.id) { derivedStateOf { model.pages[group.id] } }
                 val loaded = page
-                if (!ready) {
-                    Spacer(Modifier.fillMaxSize())
-                } else if (loaded == null || loaded.loading) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                } else {
-                    ProfileList(model, group, loaded, controls, actions, prefix, compactScrolled)
+                Box(Modifier.fillMaxSize().then(motion.layer(index, LocalLayoutDirection.current))) {
+                    if (!ready && !target) {
+                        Spacer(Modifier.fillMaxSize())
+                    } else if (loaded == null || loaded.loading) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    } else {
+                        ProfileList(model, group, loaded, controls, actions, prefix, compactScrolled)
+                    }
                 }
             }
         }
@@ -426,7 +555,7 @@ internal fun ProfilesScreen(model: ProfileCatalog, controls: ConnectionState?, a
 }
 
 // Extend the selected tab into the list with two concave corners outside its hit area.
-private fun Modifier.groupTabCorners(background: Color) = zIndex(1f).drawWithCache {
+private fun Modifier.groupTabCorners(background: Color) = drawWithCache {
     val r = 12.dp.toPx()
     val w = size.width
     val h = size.height
@@ -487,7 +616,8 @@ private fun ProfileList(
             if (moving) controls.expanded = !forward
         }
     }
-    LaunchedEffect(list, group.id) {
+    LaunchedEffect(list, active) {
+        if (!active) return@LaunchedEffect
         snapshotFlow { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 24 }
             .collect { compactScrolled(it) }
     }
