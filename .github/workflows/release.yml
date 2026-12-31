@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     if: github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v7
@@ -37,7 +37,7 @@ jobs:
           cache-dependency-path: libcore/go.sum
       - name: Prepare Android SDK and native libraries
         run: |
-          sdkmanager 'ndk;29.0.14206865' 'platforms;android-23' 'platforms;android-37.0' 'build-tools;36.1.0'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;29.0.14206865' 'platforms;android-23' 'platforms;android-37.0' 'build-tools;36.1.0'
           ./run lib core
       - name: Prepare assets and run tests
         env:
@@ -75,7 +75,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
