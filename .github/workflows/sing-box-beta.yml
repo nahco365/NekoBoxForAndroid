@@ -18,17 +18,22 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Set preview date and unique release tag
+      - name: Number the next beta for this base version
         id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           version=$(sed -n 's/^VERSION_NAME=//p' nb4a.properties)
-          stamp=$(TZ=Asia/Shanghai date +%Y%m%d%H%M%S)
-          preview="pre-$version-${stamp:0:8}"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          previous=$(gh api --paginate "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' |
+            awk -F- -v base="v$version" 'NF==3 && $1==base && length($2)==8 && $2~/^[0-9]+$/ && $3~/^Beta[0-9]+$/ {
+              n=substr($3,5)+0; if (n>max) max=n
+            } END {print max+0}')
+          preview="$version-$(TZ=Asia/Shanghai date +%Y%m%d)-Beta$((previous + 1))"
           sed -i "s/^PRE_VERSION_NAME=.*/PRE_VERSION_NAME=$preview/" nb4a.properties
-          printf '\nBETA_STAMP=%s\n' "$stamp" >> nb4a.properties
-          echo "tag=v$version-beta.$stamp" >> "$GITHUB_OUTPUT"
+          echo "tag=v$preview" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -72,6 +77,7 @@ jobs:
             grep -Fq '原作者及项目：MatsuriDayo/NekoBoxForAndroid · 当前项目：%1$s' "$RUNNER_TEMP/resources.txt"
             "$ANDROID_HOME/build-tools/36.1.0/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
             grep -Fq "package: name='moe.nb4a.beta'" "$RUNNER_TEMP/badging.txt"
+            grep -Fq "versionName='${TAG#v}'" "$RUNNER_TEMP/badging.txt"
             unzip -p "$apk" assets/COPYING | cmp - COPYING
             cp "$apk" "release/NekoBox-$TAG-$abi.apk"
           done

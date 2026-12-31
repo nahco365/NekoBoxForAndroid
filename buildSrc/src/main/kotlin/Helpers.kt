@@ -128,7 +128,6 @@ fun Project.setupApp() {
             versionCode = verCode
             versionName = verName
             buildConfigField("String", "PRE_VERSION_NAME", "\"\"")
-            buildConfigField("String", "BETA_STAMP", "\"${requireMetadata().getProperty("BETA_STAMP", "")}\"")
         }
     }
     setupAppCommon()
@@ -160,7 +159,11 @@ fun Project.setupApp() {
             create("play")
             create("preview") {
                 applicationIdSuffix = "beta"
-                versionName = requireMetadata().getProperty("PRE_VERSION_NAME")
+                val previewName = requireMetadata().getProperty("PRE_VERSION_NAME")
+                val betaNumber = previewName.substringAfterLast("-Beta").toInt()
+                require(betaNumber in 1..9999)
+                versionName = previewName
+                versionCode = verCode * 10000 + betaNumber
                 buildConfigField(
                     "String",
                     "PRE_VERSION_NAME",

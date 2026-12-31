@@ -30,16 +30,16 @@ internal const val PROJECT_REPOSITORY = "nahco365/NekoBoxForAndroid"
 internal data class PluginVersion(val name: String, val version: String, val packageName: String)
 internal data class Release(val name: String, val url: String)
 
-internal fun betaUpdate(releases: JSONArray, currentStamp: String): Release? {
-    val pattern = Regex("""v\d+\.\d+\.\d+-beta\.(\d{14})""")
+internal fun betaUpdate(releases: JSONArray, currentName: String): Release? {
+    val current = BetaVersion.parse(currentName) ?: return null
     return (0 until releases.length()).mapNotNull { index ->
         val item = releases.getJSONObject(index)
         if (!item.optBoolean("prerelease") || item.optBoolean("draft")) return@mapNotNull null
         val tag = item.optString("tag_name")
-        val stamp = pattern.matchEntire(tag)?.groupValues?.get(1) ?: return@mapNotNull null
-        if (stamp <= currentStamp) return@mapNotNull null
-        Release(tag, item.getString("html_url"))
-    }.maxByOrNull { it.name.substringAfterLast('.') }
+        val version = BetaVersion.parse(tag) ?: return@mapNotNull null
+        if (version <= current) return@mapNotNull null
+        version to Release(tag, item.getString("html_url"))
+    }.maxByOrNull { it.first }?.second
 }
 
 @Composable
@@ -96,7 +96,7 @@ internal fun AboutRoute() {
                         setURL("https://api.github.com/repos/$PROJECT_REPOSITORY/$channel")
                     }.execute()
                     val body = Util.getStringBox(response.contentString)
-                    if (isPreview) return@withContext betaUpdate(JSONArray(body), BuildConfig.BETA_STAMP)
+                    if (isPreview) return@withContext betaUpdate(JSONArray(body), BuildConfig.VERSION_NAME)
                     val json = JSONObject(body)
                     Release(json.getString("tag_name"), json.getString("html_url"))
                 }
