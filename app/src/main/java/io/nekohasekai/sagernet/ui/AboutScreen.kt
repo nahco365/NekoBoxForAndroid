@@ -26,14 +26,14 @@ internal fun AboutScreen(
     license: String,
     checking: Boolean,
     update: Release?,
-    onCheck: (Boolean) -> Unit,
+    onCheck: () -> Unit,
     onDismiss: () -> Unit,
     onOpenRelease: (Release) -> Unit,
     onLink: (String) -> Unit,
     onPlugin: (PluginVersion) -> Unit,
     onBattery: () -> Unit
 ) {
-    val repo = "https://github.com/MatsuriDayo/NekoBoxForAndroid"
+    val repo = "https://github.com/$PROJECT_REPOSITORY"
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
         LazyColumn(
             // The activity's connection button and stats bar overlay the content.
@@ -54,13 +54,9 @@ internal fun AboutScreen(
                         AboutRow(R.drawable.ic_baseline_update_24, stringResource(R.string.app_version),
                             SagerNet.appVersionNameForDisplay) { onLink("$repo/releases") }
                         if (checking) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        TextButton(onClick = { onCheck(false) }, enabled = !checking,
+                        TextButton(onClick = onCheck, enabled = !checking,
                             modifier = Modifier.padding(horizontal = 16.dp)) {
                             Text(stringResource(R.string.check_update_release))
-                        }
-                        TextButton(onClick = { onCheck(true) }, enabled = !checking,
-                            modifier = Modifier.padding(horizontal = 16.dp)) {
-                            Text(stringResource(R.string.check_update_preview))
                         }
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         AboutRow(R.drawable.ic_baseline_layers_24, stringResource(R.string.version_x, "sing-box"),
@@ -79,14 +75,10 @@ internal fun AboutScreen(
             }
             item {
                 Section(stringResource(R.string.project)) {
-                    AboutRow(R.drawable.ic_baseline_sanitizer_24, stringResource(R.string.github)) { onLink(repo) }
-                    AboutRow(R.drawable.ic_qu_shadowsocks_foreground, stringResource(R.string.telegram)) {
-                        onLink("https://t.me/MatsuriDayo")
-                    }
-                    AboutRow(R.drawable.ic_baseline_card_giftcard_24, stringResource(R.string.donate),
-                        stringResource(R.string.donate_info)) {
-                        onLink("https://matsuridayo.github.io/index_docs/#donate")
-                    }
+                    AboutRow(
+                        R.drawable.ic_baseline_sanitizer_24,
+                        stringResource(R.string.project_credit, PROJECT_REPOSITORY)
+                    ) { onLink(repo) }
                 }
             }
             item {

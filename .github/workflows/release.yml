@@ -60,10 +60,14 @@ jobs:
           unset KEYSTORE
           ./gradlew --no-daemon :app:assembleOssRelease
           mkdir release
+          cp COPYING release/GPL-3.0.txt
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
             apk=$(find app/build/outputs/apk/oss/release -name "*-$abi-*.apk" -print -quit)
             test -n "$apk"
             "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --print-certs "$apk"
+            "$ANDROID_HOME/build-tools/36.1.0/aapt2" dump resources "$apk" > "$RUNNER_TEMP/resources.txt"
+            grep -Fq '原作者及项目：MatsuriDayo/NekoBoxForAndroid · 当前项目：%1$s' "$RUNNER_TEMP/resources.txt"
+            unzip -p "$apk" assets/COPYING | cmp - COPYING
             cp "$apk" "release/NekoBox-$TAG-$abi.apk"
           done
           cd release
@@ -88,4 +92,4 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           sha256sum -c SHA256SUMS.txt
-          gh release create "$TAG" *.apk SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NekoBox $TAG" --generate-notes
+          gh release create "$TAG" *.apk SHA256SUMS.txt GPL-3.0.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "NekoBox $TAG" --generate-notes

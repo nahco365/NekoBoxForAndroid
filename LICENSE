@@ -12,3 +12,7 @@ GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
 along with this program. If not, see <http://www.gnu.org/licenses/>.
+
+Modified by nahco365 and contributors, 2026-12-31.
+Changes include the Compose interface, protocol editors and build scripts.
+The full GNU General Public License version 3 is included in COPYING.

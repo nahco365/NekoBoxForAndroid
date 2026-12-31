@@ -3,6 +3,7 @@
     <string name="app_name" translatable="false">NekoBox</string>
     <string name="app_name_long" translatable="false">NekoBox for Android</string>
     <string name="app_desc">The universal proxy toolchain for Android, written in Kotlin.</string>
+    <string name="project_credit">Original author and project: MatsuriDayo/NekoBoxForAndroid · Current project: %1$s</string>
     <string name="project">Project</string>
     <string name="github">Source code</string>
     <string name="telegram">Telegram update channel</string>

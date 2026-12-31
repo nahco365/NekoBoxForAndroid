@@ -24,6 +24,8 @@ import moe.matsuri.nb4a.plugin.Plugins
 import moe.matsuri.nb4a.utils.Util
 import org.json.JSONObject
 
+internal const val PROJECT_REPOSITORY = "nahco365/NekoBoxForAndroid"
+
 internal data class PluginVersion(val name: String, val version: String, val packageName: String)
 internal data class Release(val name: String, val url: String)
 
@@ -40,7 +42,9 @@ internal fun AboutRoute() {
 
     LaunchedEffect(context) {
         license = withContext(Dispatchers.IO) {
-            context.assets.open("LICENSE").bufferedReader().use { it.readText() }
+            listOf("LICENSE", "COPYING").joinToString("\n\n") { file ->
+                context.assets.open(file).bufferedReader().use { it.readText() }
+            }
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -64,7 +68,7 @@ internal fun AboutRoute() {
         }
     }
 
-    fun checkUpdate(preview: Boolean) {
+    fun checkUpdate() {
         if (checking) return
         checking = true
         scope.launch {
@@ -74,19 +78,13 @@ internal fun AboutRoute() {
                         modernTLS()
                         trySocks5(DataStore.mixedPort)
                     }
-                    val path = if (preview) "tags/preview" else "latest"
                     val response = client.newRequest().apply {
-                        setURL("https://api.github.com/repos/MatsuriDayo/NekoBoxForAndroid/releases/$path")
+                        setURL("https://api.github.com/repos/$PROJECT_REPOSITORY/releases/latest")
                     }.execute()
                     val json = JSONObject(Util.getStringBox(response.contentString))
-                    Release(json.getString("name"), json.getString("html_url"))
+                    Release(json.getString("tag_name"), json.getString("html_url"))
                 }
-                val newer = when {
-                    !isPreview -> !release.name.contains(BuildConfig.VERSION_NAME)
-                    preview -> release.name != BuildConfig.PRE_VERSION_NAME
-                    else -> release.name != BuildConfig.VERSION_NAME
-                }
-                if (release.name.isNotBlank() && newer) update = release
+                if (release.name.removePrefix("v") != BuildConfig.VERSION_NAME) update = release
                 else Toast.makeText(app, R.string.check_update_no, Toast.LENGTH_SHORT).show()
             } catch (e: CancellationException) {
                 throw e
