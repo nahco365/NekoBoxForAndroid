@@ -41,7 +41,6 @@ import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.ProxyGroup
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.GroupManager
-import io.nekohasekai.sagernet.ktx.triggerFullRestart
 import io.nekohasekai.sagernet.GroupType
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.ui.compose.FastScroll
@@ -65,7 +64,8 @@ internal fun CompactProfilesScreen(
     controls: ConnectionState?,
     actions: ProfileActions,
     toggle: () -> Unit,
-    test: () -> Unit
+    test: () -> Unit,
+    exitCompact: () -> Unit
 ) {
     var drawerOpen by remember { mutableStateOf(false) }
     var settingsMenu by remember { mutableStateOf(false) }
@@ -280,9 +280,8 @@ internal fun CompactProfilesScreen(
                                 Text("\uff0b  \u5bfc\u5165\u65b0\u8ba2\u9605", Modifier.fillMaxWidth(), color = textPrimary)
                             }
                             TextButton(onClick = {
-                                DataStore.compactMode = false
                                 drawerOpen = false
-                                triggerFullRestart(context)
+                                exitCompact()
                             }, modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(R.string.exit_compact_mode), Modifier.fillMaxWidth(), color = colors.primary)
                             }

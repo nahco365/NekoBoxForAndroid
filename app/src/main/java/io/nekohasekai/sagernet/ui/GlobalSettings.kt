@@ -71,7 +71,8 @@ internal val settingsSections = listOf(
         GlobalSetting(Key.IPV6_MODE, R.string.ipv6, SettingKind.Choice,
             "0", icon = R.drawable.ic_image_looks_6, entries = R.array.ipv6_mode, values = R.array.int_array_4),
         GlobalSetting(Key.RULES_PROVIDER, R.string.route_rules_provider, SettingKind.Choice,
-            "0", icon = R.drawable.ic_baseline_rule_folder_24, entries = R.array.rules_dat_provider, values = R.array.int_array_4),
+            "0", icon = R.drawable.ic_baseline_rule_folder_24, entries = R.array.rules_dat_provider,
+            values = R.array.rules_dat_provider_values),
     ),
     R.string.cag_dns to listOfNotNull(
         GlobalSetting(Key.REMOTE_DNS, R.string.remote_dns, SettingKind.Text,

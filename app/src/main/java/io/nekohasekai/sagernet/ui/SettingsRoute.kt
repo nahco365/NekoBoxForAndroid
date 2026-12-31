@@ -10,6 +10,7 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.ktx.app
+import io.nekohasekai.sagernet.ui.compose.PaletteStyle
 import io.nekohasekai.sagernet.ui.profile.ConfigEditActivity
 import io.nekohasekai.sagernet.utils.Theme
 import kotlinx.coroutines.Dispatchers
@@ -18,7 +19,9 @@ import kotlinx.coroutines.withContext
 internal data class SettingsState(
     val values: Map<String, String>,
     val concurrency: Int,
-    val logBuffer: Int
+    val logBuffer: Int,
+    val dynamicColors: Boolean,
+    val palette: PaletteStyle
 )
 
 @Composable
@@ -31,7 +34,7 @@ internal fun SettingsRoute(activity: MainActivity) {
         if (resumed) settings.refreshEditors()
         resumed = true
     }
-    SettingsScreen(settings.state, settings::change, settings::editConfig)
+    SettingsScreen(settings.state, settings::change, settings::editConfig, settings::changeTheme)
 }
 
 private class SettingsController(private val activity: MainActivity) {
@@ -47,22 +50,6 @@ private class SettingsController(private val activity: MainActivity) {
         if (DataStore.serviceState.started) {
             activity.snackbar(R.string.need_reload).setAction(R.string.apply) {
                 SagerNet.reloadService()
-            }.show()
-        }
-    }
-
-    private fun needRestart(auto: Boolean = false) {
-        val snackbar = activity.snackbar(R.string.need_restart)
-        if (auto) {
-            snackbar.show()
-            activity.window.decorView.postDelayed({
-                if (!activity.isFinishing && !activity.isDestroyed) {
-                    io.nekohasekai.sagernet.ktx.triggerFullRestart(activity)
-                }
-            }, 900L)
-        } else {
-            snackbar.setAction(R.string.apply) {
-                io.nekohasekai.sagernet.ktx.triggerFullRestart(activity)
             }.show()
         }
     }
@@ -87,7 +74,22 @@ private class SettingsController(private val activity: MainActivity) {
             concurrency = DataStore.connectionTestConcurrent
             logBuffer = DataStore.logBufSize.takeIf { it > 0 } ?: 50
         }
-        return SettingsState(values, concurrency, logBuffer)
+        return SettingsState(values, concurrency, logBuffer, Theme.dynamicColorsEnabled,
+            PaletteStyle.from(DataStore.dynamicPalette))
+    }
+
+    fun changeTheme(manual: Int, dynamic: Boolean, palette: PaletteStyle) {
+        val current = state ?: return
+        val manualChanged = !dynamic && manual.toString() != current.values[Key.APP_THEME]
+        if (!manualChanged && dynamic == current.dynamicColors && (!dynamic || palette == current.palette)) return
+        if (dynamic) DataStore.dynamicPalette = palette.name
+        DataStore.dynamicColors = dynamic
+        if (manualChanged) {
+            DataStore.appTheme = manual
+            app.setTheme(Theme.getTheme(manual))
+            if (DataStore.serviceState.started) SagerNet.reloadService()
+        }
+        ActivityCompat.recreate(activity)
     }
 
     fun refreshEditors() {
@@ -118,7 +120,7 @@ private class SettingsController(private val activity: MainActivity) {
         if (key == Key.LOG_BUF_SIZE) {
             DataStore.logBufSize = value.toInt()
             state = current.copy(logBuffer = value.toInt())
-            needRestart()
+            activity.promptRestart()
             return
         }
         if (key == Key.PROXY_APPS) {
@@ -133,26 +135,19 @@ private class SettingsController(private val activity: MainActivity) {
         if (current.values[key] == value) return
         if (key == Key.SERVICE_MODE && DataStore.serviceState.started) SagerNet.stopService()
         when (row.kind) {
-            SettingKind.Theme -> DataStore.appTheme = value.toInt()
+            SettingKind.Theme -> return // Handled by changeTheme with the palette selection.
             SettingKind.Toggle -> store.putBoolean(key, value.toBoolean())
             else -> store.putString(key, value)
         }
         state = current.copy(values = current.values + (key to value),
             concurrency = concurrency ?: current.concurrency)
         when (key) {
-            Key.APP_THEME -> {
-                if (DataStore.serviceState.started) SagerNet.reloadService()
-                val theme = Theme.getTheme(value.toInt())
-                app.setTheme(theme)
-                activity.setTheme(theme)
-                ActivityCompat.recreate(activity)
-            }
             Key.NIGHT_THEME -> {
                 Theme.currentNightMode = value.toInt()
                 Theme.applyNightTheme()
             }
-            Key.LOG_LEVEL -> needRestart()
-            Key.COMPACT_MODE -> needRestart(auto = true)
+            Key.LOG_LEVEL -> activity.promptRestart()
+            Key.COMPACT_MODE -> activity.promptCompactModeRestart()
             Key.ENABLE_CLASH_API -> {
                 activity.refreshNavMenu(value.toBoolean())
                 needReload()

@@ -208,9 +208,21 @@
     <!-- menu category -->
     <string name="settings">Settings</string>
     <string name="dock_success">Connection successful</string>
+    <string name="dynamic_colors">Material 3 dynamic colors</string>
+    <string name="dynamic_colors_unsupported">Requires Android 12 or later</string>
+    <string name="palette_system">System palette</string>
+    <string name="palette_tonal_spot">Tonal spot</string>
+    <string name="palette_vibrant">Vibrant</string>
+    <string name="palette_expressive">Expressive</string>
+    <string name="palette_neutral">Neutral</string>
+    <string name="palette_monochrome">Monochrome</string>
+    <string name="palette_fidelity">Fidelity</string>
+    <string name="palette_content">Content</string>
+    <string name="palette_rainbow">Rainbow</string>
+    <string name="palette_fruit_salad">Fruit salad</string>
     <string name="compact_mode">Compact mode</string>
     <string name="exit_compact_mode">Exit compact mode</string>
-    <string name="compact_mode_summary">Use the simplified node list interface. The app restarts after changing this setting.</string>
+    <string name="compact_mode_summary">Use a simplified node list. Tap Apply to restart now, or restart later for the change to take effect.</string>
     <string name="edit">Edit</string>
     <string name="share">Share</string>
     <string name="add_profile">Add Profile</string>

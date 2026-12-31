@@ -2,6 +2,7 @@ package io.nekohasekai.sagernet.utils
 
 import android.content.Context
 import android.content.res.Configuration
+import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.DataStore
@@ -32,6 +33,9 @@ object Theme {
     const val BLACK = 21
 
     private fun defaultTheme() = PINK_SSR
+
+    val dynamicColorsEnabled: Boolean
+        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && DataStore.dynamicColors
 
     fun apply(context: Context) {
         context.setTheme(getTheme())

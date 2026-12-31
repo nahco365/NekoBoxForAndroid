@@ -24,6 +24,12 @@ import moe.matsuri.nb4a.TempDatabase
 object DataStore : OnPreferenceDataStoreChangeListener {
 
     fun migrateLegacySettings() {
+        // Provider 3 was retired. Keep the existing IDs of the other sources.
+        val provider = configurationStore.getString(Key.RULES_PROVIDER)
+        if (provider != null) {
+            val resolved = RuleAssetsProvider.fromId(provider.toIntOrNull())
+            if (provider != resolved.id.toString()) rulesProvider = resolved.id
+        }
         val oldTrafficSniffing = trafficSniffing
         if (oldTrafficSniffing !in 0..1) {
             trafficSniffing = if (oldTrafficSniffing > 0) 1 else 0
@@ -47,6 +53,8 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var selectedGroup by configurationStore.long(Key.PROFILE_GROUP) { currentGroupId() } // "ungrouped" group id = 1
 
     var compactMode by configurationStore.boolean(Key.COMPACT_MODE)
+    // Keep all screens on the same layout until the UI process restarts.
+    val activeCompactMode by lazy { compactMode }
 
     // only in bg process
     var vpnService: VpnService? = null
@@ -108,6 +116,8 @@ object DataStore : OnPreferenceDataStoreChangeListener {
 
     var isExpert by configurationStore.boolean(Key.APP_EXPERT)
     var appTheme by configurationStore.int(Key.APP_THEME)
+    var dynamicColors by configurationStore.boolean(Key.DYNAMIC_COLORS)
+    var dynamicPalette by configurationStore.string(Key.DYNAMIC_PALETTE) { "SYSTEM" }
     var nightTheme by configurationStore.stringToInt(Key.NIGHT_THEME)
     var serviceMode by configurationStore.string(Key.SERVICE_MODE) { Key.MODE_VPN }
 

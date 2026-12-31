@@ -31,6 +31,7 @@ import androidx.lifecycle.lifecycleScope
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.bg.BaseService.State
 import io.nekohasekai.sagernet.ktx.readableMessage
+import io.nekohasekai.sagernet.ui.compose.LocalDynamicColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -106,7 +107,11 @@ internal fun ConnectionControls(state: ConnectionState, toggle: () -> Unit, test
     )
     val spread = progress.phase(.04f, .60f)
     val drop = progress.phase(.42f, .94f)
-    val pink = Color(0xFFFA7098)
+    val dynamic = LocalDynamicColors.current
+    val colors = MaterialTheme.colorScheme
+    val button = if (dynamic) colors.primary else Color(0xFFFA7098)
+    val icon = if (dynamic) colors.onPrimary else Color.White
+    val panel = if (dynamic) colors.surfaceContainerHighest else Color(0xFF312B42)
     // Paint through the system bar inset. Only the controls have a width limit.
     Box(
         Modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }
@@ -125,7 +130,7 @@ internal fun ConnectionControls(state: ConnectionState, toggle: () -> Unit, test
                         corner, corner, base, base
                     ))
                 }
-                drawPath(outline, lerp(pink, Color(0xFF312B42), progress.phase(.10f, .53f)))
+                drawPath(outline, lerp(button, panel, progress.phase(.10f, .53f)))
             }
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
         contentAlignment = Alignment.TopCenter
@@ -150,9 +155,9 @@ internal fun ConnectionControls(state: ConnectionState, toggle: () -> Unit, test
                 }
                 Surface(
                     onClick = toggle, enabled = enabled, shape = CircleShape,
-                    color = pink, contentColor = Color.White,
+                    color = button, contentColor = icon,
                     shadowElevation = 5.dp * (1 - spread),
-                    border = if (spread > 0f) BorderStroke(4.dp * spread, Color.White) else null,
+                    border = if (spread > 0f) BorderStroke(4.dp * spread, icon) else null,
                     modifier = Modifier.size(56.dp + 10.dp * spread).testTag(prefix + "fab")
                         .semantics { contentDescription = description; role = Role.Button }
                 ) {
@@ -162,7 +167,7 @@ internal fun ConnectionControls(state: ConnectionState, toggle: () -> Unit, test
                                 null, Modifier.size(26.dp))
                         }
                         if (state.service == State.Connecting || state.service == State.Stopping) {
-                            CircularProgressIndicator(Modifier.size(48.dp), color = Color.White, strokeWidth = 3.dp)
+                            CircularProgressIndicator(Modifier.size(48.dp), color = icon, strokeWidth = 3.dp)
                         }
                     }
                 }
@@ -179,17 +184,27 @@ internal fun ConnectionControls(state: ConnectionState, toggle: () -> Unit, test
 
 @Composable
 private fun DockSpeed(rate: Long, upload: Boolean, modifier: Modifier) {
+    val dynamic = LocalDynamicColors.current
+    val colors = MaterialTheme.colorScheme
+    val arrow = when {
+        dynamic -> if (upload) colors.primary else colors.tertiary
+        upload -> Color(0xFFFF94B4)
+        else -> Color(0xFF90E6D0)
+    }
     val speed = stringResource(R.string.speed, Formatter.formatFileSize(LocalContext.current, rate))
     Row(modifier, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Text(if (upload) "↑" else "↓", color = if (upload) Color(0xFFFF94B4) else Color(0xFF90E6D0))
+        Text(if (upload) "↑" else "↓", color = arrow)
         Spacer(Modifier.width(5.dp))
-        Text(speed, color = Color.White, style = MaterialTheme.typography.labelLarge,
+        Text(speed, color = if (dynamic) colors.onSurface else Color.White, style = MaterialTheme.typography.labelLarge,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun DockStatus(state: ConnectionState, prefix: String, open: Boolean, test: () -> Unit, modifier: Modifier) {
+    val dynamic = LocalDynamicColors.current
+    val colors = MaterialTheme.colorScheme
+    val foreground = if (dynamic) colors.onSurface else Color.White
     val latency = state.latency
     val status = when {
         state.testing -> stringResource(R.string.connection_test_testing)
@@ -198,16 +213,16 @@ private fun DockStatus(state: ConnectionState, prefix: String, open: Boolean, te
         else -> stringResource(R.string.vpn_connected)
     }
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        HorizontalDivider(Modifier.width(222.dp), color = Color.White.copy(alpha = .15f))
+        HorizontalDivider(Modifier.width(222.dp), color = foreground.copy(alpha = .15f))
         TextButton(onClick = test, enabled = open && !state.testing,
             modifier = Modifier.fillMaxWidth().testTag(prefix + "status")) {
-            Text(status, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Text(status, color = foreground, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false))
             if (latency != null && !state.testing && !state.failed) {
                 Spacer(Modifier.width(24.dp))
-                Surface(shape = CircleShape, color = Color(0xFF4B445C)) {
+                Surface(shape = CircleShape, color = if (dynamic) colors.primaryContainer else Color(0xFF4B445C)) {
                     Text("$latency ms", Modifier.padding(horizontal = 14.dp, vertical = 3.dp),
-                        color = Color(0xFFFFB3CB), maxLines = 1)
+                        color = if (dynamic) colors.onPrimaryContainer else Color(0xFFFFB3CB), maxLines = 1)
                 }
             }
         }

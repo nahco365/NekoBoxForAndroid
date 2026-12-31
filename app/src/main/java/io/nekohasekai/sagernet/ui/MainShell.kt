@@ -109,7 +109,7 @@ internal fun MainActivity.MainShell(
     }
     ModalNavigationDrawer(
         drawerState = drawer,
-        gesturesEnabled = !DataStore.compactMode,
+        gesturesEnabled = !DataStore.activeCompactMode,
         modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
         drawerContent = {
             ModalDrawerSheet(Modifier.widthIn(max = 320.dp)) {
@@ -161,7 +161,7 @@ internal fun MainActivity.MainShell(
                     MainPageLayout(MainPage.About, navigation) { AboutRoute() }
                 }
             }
-            if (!DataStore.compactMode) {
+            if (!DataStore.activeCompactMode) {
                 Box(Modifier.align(Alignment.BottomCenter).onSizeChanged { panelHeight(it.height) }) {
                     ConnectionControls(controls, toggle, test)
                 }

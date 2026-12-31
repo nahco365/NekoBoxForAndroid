@@ -13,6 +13,8 @@ object Key {
 
     const val APP_EXPERT = "isExpert"
     const val APP_THEME = "appTheme"
+    const val DYNAMIC_COLORS = "dynamicColors"
+    const val DYNAMIC_PALETTE = "dynamicPalette"
     const val NIGHT_THEME = "nightTheme"
     const val SERVICE_MODE = "serviceMode"
     const val MODE_VPN = "vpn"

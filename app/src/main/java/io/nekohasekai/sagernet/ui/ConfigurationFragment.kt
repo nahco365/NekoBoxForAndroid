@@ -1,6 +1,10 @@
 package io.nekohasekai.sagernet.ui
 
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.toArgb
+import io.nekohasekai.sagernet.ui.compose.LocalDynamicColors
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.lifecycleScope
 import io.nekohasekai.sagernet.ui.compose.NekoTheme
@@ -14,6 +18,8 @@ import android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
 import android.text.style.ForegroundColorSpan
 import android.view.MenuItem
 import android.view.View
+import com.google.android.material.snackbar.Snackbar
+import io.nekohasekai.sagernet.ktx.triggerFullRestart
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.SearchView
@@ -101,7 +107,7 @@ class ConfigurationFragment @JvmOverloads constructor(
             toolbar.inflateMenu(R.menu.add_profile_menu)
             ProtocolEditors.attach(requireContext(), checkNotNull(toolbar.menu.findItem(R.id.action_add).subMenu), viewLifecycleOwner)
             toolbar.setOnMenuItemClickListener(this)
-            if (DataStore.compactMode) toolbar.visibility = View.GONE
+            if (DataStore.activeCompactMode) toolbar.visibility = View.GONE
         } else {
             toolbar.setTitle(titleRes)
             toolbar.setNavigationIcon(R.drawable.ic_navigation_close)
@@ -152,10 +158,33 @@ class ConfigurationFragment @JvmOverloads constructor(
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 NekoTheme {
-                    if (DataStore.compactMode) CompactProfilesScreen(
+                    if (LocalDynamicColors.current) {
+                        val colors = MaterialTheme.colorScheme
+                        LaunchedEffect(colors) {
+                            val tint = colors.onPrimary.toArgb()
+                            toolbar.setBackgroundColor(colors.primary.toArgb())
+                            toolbar.setTitleTextColor(tint)
+                            toolbar.navigationIcon?.mutate()?.setTint(tint)
+                            toolbar.overflowIcon?.mutate()?.setTint(tint)
+                            for (i in 0 until toolbar.menu.size()) {
+                                toolbar.menu.getItem(i).icon?.mutate()?.setTint(tint)
+                            }
+                        }
+                    }
+                    if (DataStore.activeCompactMode) CompactProfilesScreen(
                         catalog, main?.controls, actions,
                         toggle = { main?.toggleService() },
-                        test = { main?.testConnection() }
+                        test = { main?.testConnection() },
+                        exitCompact = {
+                            DataStore.compactMode = false
+                            if (main != null) {
+                                main.promptCompactModeRestart()
+                            } else {
+                                Snackbar.make(view, R.string.need_restart, Snackbar.LENGTH_LONG)
+                                    .setAction(R.string.apply) { triggerFullRestart(view.context) }
+                                    .show()
+                            }
+                        }
                     )
                     else ProfilesScreen(catalog, main?.controls, actions)
                 }

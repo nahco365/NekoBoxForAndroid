@@ -29,6 +29,9 @@ abstract class ThemedActivity : AppCompatActivity {
         } else {
             Theme.applyDialog(this)
         }
+        if (Theme.dynamicColorsEnabled) {
+            theme.applyStyle(com.google.android.material.R.style.ThemeOverlay_Material3_DynamicColors_DayNight, true)
+        }
         Theme.applyNightTheme()
 
         super.onCreate(savedInstanceState)

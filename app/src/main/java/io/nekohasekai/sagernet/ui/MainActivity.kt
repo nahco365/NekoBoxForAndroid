@@ -43,6 +43,7 @@ import io.nekohasekai.sagernet.ktx.onMainDispatcher
 import io.nekohasekai.sagernet.ktx.parseProxies
 import io.nekohasekai.sagernet.ktx.readableMessage
 import io.nekohasekai.sagernet.ktx.runOnDefaultDispatcher
+import io.nekohasekai.sagernet.ktx.triggerFullRestart
 import moe.matsuri.nb4a.utils.Util
 
 class MainActivity : ThemedActivity(),
@@ -52,6 +53,18 @@ class MainActivity : ThemedActivity(),
     lateinit var binding: LayoutMainBinding
     internal val navigation = MainNavigation()
     internal val controls = ConnectionState()
+    private var compactModePrompt: Snackbar? = null
+
+    internal fun promptRestart(): Snackbar = snackbar(R.string.need_restart)
+        .setAction(R.string.apply) { triggerFullRestart(this) }
+        .also { it.show() }
+
+    internal fun promptCompactModeRestart() {
+        compactModePrompt?.dismiss()
+        compactModePrompt = if (DataStore.compactMode != DataStore.activeCompactMode) {
+            promptRestart()
+        } else null
+    }
 
     internal fun toggleService() {
         if (DataStore.serviceState.canStop) SagerNet.stopService() else connect.launch(null)

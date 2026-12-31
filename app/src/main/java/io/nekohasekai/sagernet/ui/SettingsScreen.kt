@@ -18,17 +18,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.integerArrayResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
+import io.nekohasekai.sagernet.ui.compose.PaletteStyle
 
 private val logBufferSetting = GlobalSetting(Key.LOG_BUF_SIZE, R.string.log_buffer_kb, SettingKind.Text)
 
@@ -36,7 +34,8 @@ private val logBufferSetting = GlobalSetting(Key.LOG_BUF_SIZE, R.string.log_buff
 internal fun SettingsScreen(
     state: SettingsState?,
     change: (GlobalSetting, String, Int?) -> Unit,
-    editConfig: () -> Unit
+    editConfig: () -> Unit,
+    changeTheme: (Int, Boolean, PaletteStyle) -> Unit
 ) {
     var dialogKey by rememberSaveable { mutableStateOf<String?>(null) }
     var customMtu by rememberSaveable { mutableStateOf(false) }
@@ -85,6 +84,11 @@ internal fun SettingsScreen(
             change(row, text, count)
         }
         when {
+            row.kind == SettingKind.Theme ->
+                ThemeDialog(value.toInt(), state.dynamicColors, state.palette, dismiss) { manual, dynamic, style ->
+                    dismiss()
+                    changeTheme(manual, dynamic, style)
+                }
             row.kind == SettingKind.Text || (key == Key.MTU && customMtu) ->
                 TextSettingDialog(row, value, state.concurrency, dismiss, save)
             else -> ChoiceDialog(row, value, dismiss) { save(it, null) }
@@ -138,32 +142,15 @@ private fun ChoiceDialog(row: GlobalSetting, value: String, dismiss: () -> Unit,
         title = { Text(stringResource(row.title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (row.kind == SettingKind.Theme) {
-                    val colors = integerArrayResource(R.array.material_colors)
-                    colors.toList().chunked(4).forEachIndexed { group, palette ->
-                        Row {
-                            palette.forEachIndexed { index, color ->
-                                val id = (group * 4 + index + 1).toString()
-                                Box(Modifier.size(52.dp).selectable(id == value, role = Role.RadioButton) { save(id) }
-                                    .semantics { contentDescription = "#%06X".format(color and 0xffffff) },
-                                    contentAlignment = Alignment.Center) {
-                                    Box(Modifier.size(38.dp).background(Color(color), CircleShape))
-                                    if (id == value) Box(Modifier.size(12.dp).background(Color.White, CircleShape))
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    if (row.key == Key.LOG_LEVEL) Text(stringResource(R.string.log_level_help))
-                    if (row.key == Key.MTU) Text(stringResource(R.string.mtu_help))
-                    val values = stringArrayResource(row.values)
-                    stringArrayResource(row.entries).zip(values).forEach { (label, option) ->
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .selectable(option == value, role = Role.RadioButton) { save(option) },
-                            verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = option == value, onClick = null)
-                            Text(label, Modifier.padding(start = 12.dp))
-                        }
+                if (row.key == Key.LOG_LEVEL) Text(stringResource(R.string.log_level_help))
+                if (row.key == Key.MTU) Text(stringResource(R.string.mtu_help))
+                val values = stringArrayResource(row.values)
+                stringArrayResource(row.entries).zip(values).forEach { (label, option) ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .selectable(option == value, role = Role.RadioButton) { save(option) },
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = option == value, onClick = null)
+                        Text(label, Modifier.padding(start = 12.dp))
                     }
                 }
             }

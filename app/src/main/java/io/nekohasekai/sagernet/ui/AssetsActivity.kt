@@ -14,6 +14,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.snackbar.Snackbar
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.database.RuleAssetsProvider
+import io.nekohasekai.sagernet.database.verifyRuleAsset
 import io.nekohasekai.sagernet.databinding.LayoutAssetItemBinding
 import io.nekohasekai.sagernet.databinding.LayoutAssetsBinding
 import io.nekohasekai.sagernet.ktx.*
@@ -258,28 +260,10 @@ class AssetsActivity : ThemedActivity() {
 
     }
 
-    private val rulesProviders = listOf(
-        RuleAssetsProvider(
-            "SagerNet/sing-geoip",
-            "SagerNet/sing-geosite",
-        ),
-        RuleAssetsProvider(
-            "soffchen/sing-geoip",
-            "soffchen/sing-geosite",
-        ),
-        RuleAssetsProvider(
-            "Chocolate4U/Iran-sing-box-rules"
-        ),
-        RuleAssetsProvider(
-            "L11R/antizapret-sing-box-geo"
-        ),
-    )
-
     suspend fun updateAsset(file: File, versionFile: File, localVersion: String) {
-        var fileName = file.name
-
-        val ruleProvider = rulesProviders[DataStore.rulesProvider]
-        val repo = ruleProvider.repoByFileName[fileName]
+        val fileName = file.name
+        val ruleProvider = RuleAssetsProvider.fromId(DataStore.rulesProvider)
+        val repo = ruleProvider.repository(fileName)
 
         val client = Libcore.newHttpClient().apply {
             modernTLS()
@@ -288,46 +272,41 @@ class AssetsActivity : ThemedActivity() {
         }
 
         try {
-            var response = client.newRequest().apply {
+            val response = client.newRequest().apply {
                 setURL("https://api.github.com/repos/$repo/releases/latest")
             }.execute()
 
             val release = JSONObject(Util.getStringBox(response.contentString))
-            val tagName = release.optString("tag_name")
-
-            if (tagName == localVersion) {
+            val asset = release.getJSONArray("assets").filterIsInstance<JSONObject>()
+                .firstOrNull { it.getStr("name") == fileName }
+                ?: error("File $fileName not found in release ${release["url"]}")
+            val version = ruleProvider.version(
+                release.getString("tag_name"), asset.optString("updated_at"), asset.optLong("id")
+            )
+            val size = asset.getLong("size")
+            if (version == localVersion && size > 0 && file.length() == size) {
                 onMainDispatcher {
                     snackbar(R.string.route_asset_no_update).show()
                 }
                 return
             }
 
-            val releaseAssets = release.getJSONArray("assets").filterIsInstance<JSONObject>()
-            val assetToDownload = releaseAssets.find { it.getStr("name") == fileName }
-                ?: error("File $fileName not found in release ${release["url"]}")
-            val browserDownloadUrl = assetToDownload.getStr("browser_download_url")
-
-            response = client.newRequest().apply {
-                setURL(browserDownloadUrl)
-            }.execute()
-
-            val cacheFile = File(file.parentFile, file.name + ".tmp")
-            cacheFile.parentFile?.mkdirs()
-
-            response.writeTo(cacheFile.canonicalPath)
-
-            if (fileName.endsWith(".xz")) {
-                Libcore.unxz(cacheFile.absolutePath, file.absolutePath)
+            val directory = requireNotNull(file.parentFile)
+            directory.mkdirs()
+            val cacheFile = File.createTempFile(fileName, ".tmp", directory)
+            try {
+                client.newRequest().apply {
+                    setURL(asset.getString("browser_download_url"))
+                }.execute().writeTo(cacheFile.canonicalPath)
+                verifyRuleAsset(cacheFile, size, asset.getStr("digest"))
+                check(cacheFile.renameTo(file)) { "Cannot replace $fileName" }
+                versionFile.writeText(version)
+            } finally {
                 cacheFile.delete()
-            } else {
-                cacheFile.renameTo(file)
             }
 
-            versionFile.writeText(tagName)
-
-            adapter.reloadAssets()
-
             onMainDispatcher {
+                adapter.reloadAssets()
                 snackbar(R.string.route_asset_updated).show()
             }
         } finally {
@@ -348,17 +327,4 @@ class AssetsActivity : ThemedActivity() {
         }
     }
 
-    private data class RuleAssetsProvider(
-        val repoByFileName: Map<String, String>
-    ) {
-        constructor(
-            geoipRepo: String,
-            geositeRepo: String = geoipRepo,
-        ) : this(
-            mapOf(
-                "geoip.db" to geoipRepo,
-                "geosite.db" to geositeRepo,
-            )
-        )
-    }
 }
