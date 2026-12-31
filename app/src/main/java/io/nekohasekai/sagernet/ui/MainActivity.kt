@@ -1,7 +1,6 @@
 package io.nekohasekai.sagernet.ui
 
 import android.Manifest.permission.POST_NOTIFICATIONS
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -9,17 +8,11 @@ import android.os.Build
 import android.os.Bundle
 import android.os.RemoteException
 import android.view.KeyEvent
-import android.view.MenuItem
-import android.view.View
-import androidx.activity.addCallback
-import androidx.annotation.IdRes
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.core.view.GravityCompat
-import androidx.drawerlayout.widget.DrawerLayout
+import io.nekohasekai.sagernet.ui.compose.NekoTheme
 import androidx.preference.PreferenceDataStore
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.navigation.NavigationView
 import com.google.android.material.snackbar.Snackbar
 import io.nekohasekai.sagernet.BuildConfig
 import io.nekohasekai.sagernet.GroupType
@@ -44,7 +37,6 @@ import io.nekohasekai.sagernet.fmt.PluginEntry
 import io.nekohasekai.sagernet.group.GroupInterfaceAdapter
 import io.nekohasekai.sagernet.group.GroupUpdater
 import io.nekohasekai.sagernet.ktx.alert
-import io.nekohasekai.sagernet.ktx.isPlay
 import io.nekohasekai.sagernet.ktx.isPreview
 import io.nekohasekai.sagernet.ktx.launchCustomTab
 import io.nekohasekai.sagernet.ktx.onMainDispatcher
@@ -55,66 +47,51 @@ import moe.matsuri.nb4a.utils.Util
 
 class MainActivity : ThemedActivity(),
     SagerConnection.Callback,
-    OnPreferenceDataStoreChangeListener,
-    NavigationView.OnNavigationItemSelectedListener {
+    OnPreferenceDataStoreChangeListener {
 
     lateinit var binding: LayoutMainBinding
-    lateinit var navigation: NavigationView
-    private var pendingNavigationId: Int? = null
+    internal val navigation = MainNavigation()
+    internal val controls = ConnectionState()
+
+    internal fun toggleService() {
+        if (DataStore.serviceState.canStop) SagerNet.stopService() else connect.launch(null)
+    }
+
+    internal fun testConnection() {
+        controls.test(this)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         binding = LayoutMainBinding.inflate(layoutInflater)
-        binding.fab.initProgress(binding.fabProgress)
-        if (themeResId !in intArrayOf(
-                R.style.Theme_SagerNet_Black
-            )
-        ) {
-            navigation = binding.navView
-            binding.drawerLayout.removeView(binding.navViewBlack)
-        } else {
-            navigation = binding.navViewBlack
-            binding.drawerLayout.removeView(binding.navView)
-        }
-        navigation.setNavigationItemSelectedListener(this)
-        binding.drawerLayout.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
-            override fun onDrawerClosed(drawerView: View) {
-                val id = pendingNavigationId ?: return
-                pendingNavigationId = null
-                displayFragmentWithId(id)
-            }
-        })
-
-        if (savedInstanceState == null) {
-            displayFragmentWithId(R.id.nav_configuration)
-        }
-        onBackPressedDispatcher.addCallback {
-            if (supportFragmentManager.findFragmentById(R.id.fragment_holder) is ConfigurationFragment) {
-                moveTaskToBack(true)
-            } else {
-                displayFragmentWithId(R.id.nav_configuration)
+        navigation.showDashboard = DataStore.enableClashAPI
+        navigation.showControls = DataStore.showBottomBar
+        binding.mainNavigation.setContent {
+            NekoTheme {
+                MainShell(navigation, controls,
+                    toggle = ::toggleService,
+                    test = ::testConnection,
+                    panelHeight = { height ->
+                        val anchor = binding.snackbarAnchor
+                        if (anchor.layoutParams.height != height) {
+                            anchor.layoutParams = anchor.layoutParams.apply { this.height = height }
+                        }
+                    },
+                    background = { moveTaskToBack(true) }
+                )
             }
         }
-
-        binding.fab.setOnClickListener {
-            if (DataStore.serviceState.canStop) SagerNet.stopService() else connect.launch(
-                null
-            )
-        }
-        binding.stats.setOnClickListener { if (DataStore.serviceState.connected) binding.stats.testConnection() }
-
         setContentView(binding.root)
         changeState(BaseService.State.Idle)
         connection.connect(this, this)
         DataStore.configurationStore.registerChangeListener(this)
         GroupManager.userInterface = GroupInterfaceAdapter(this)
 
-        if (intent?.action == Intent.ACTION_VIEW) {
+        if (savedInstanceState == null && intent?.action == Intent.ACTION_VIEW) {
             onNewIntent(intent)
         }
 
-        refreshNavMenu(DataStore.enableClashAPI)
 
         // sdk 33 notification
         if (Build.VERSION.SDK_INT >= 33) {
@@ -138,10 +115,7 @@ class MainActivity : ThemedActivity(),
     }
 
     fun refreshNavMenu(clashApi: Boolean) {
-        if (::navigation.isInitialized) {
-            navigation.menu.findItem(R.id.nav_traffic)?.isVisible = clashApi
-            navigation.menu.findItem(R.id.nav_tuiguang)?.isVisible = !isPlay
-        }
+        navigation.showDashboard = clashApi
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -167,6 +141,7 @@ class MainActivity : ThemedActivity(),
 
     suspend fun importSubscription(uri: Uri) {
         val group: ProxyGroup
+        val website = uri.getQueryParameter("website")
 
         val url = uri.getQueryParameter("url")
         if (!url.isNullOrBlank()) {
@@ -202,13 +177,13 @@ class MainActivity : ThemedActivity(),
 
         onMainDispatcher {
 
-            displayFragmentWithId(R.id.nav_group)
+            navigation.go(MainPage.Groups)
 
             MaterialAlertDialogBuilder(this@MainActivity).setTitle(R.string.subscription_import)
                 .setMessage(getString(R.string.subscription_import_message, name))
                 .setPositiveButton(R.string.yes) { _, _ ->
                     runOnDefaultDispatcher {
-                        finishImportSubscription(group)
+                        finishImportSubscription(group, website)
                     }
                 }
                 .setNegativeButton(android.R.string.cancel, null)
@@ -218,8 +193,11 @@ class MainActivity : ThemedActivity(),
 
     }
 
-    private suspend fun finishImportSubscription(subscription: ProxyGroup) {
-        GroupManager.createGroup(subscription)
+    private suspend fun finishImportSubscription(subscription: ProxyGroup, website: String? = null) {
+        val created = GroupManager.createGroup(subscription)
+        if (!website.isNullOrBlank()) {
+            DataStore.configurationStore.putString(Key.SUBSCRIPTION_WEBSITE_PREFIX + created.id, website)
+        }
         GroupUpdater.startUpdate(subscription, true)
     }
 
@@ -253,7 +231,7 @@ class MainActivity : ThemedActivity(),
         ProfileManager.createProfile(targetId, profile)
 
         onMainDispatcher {
-            displayFragmentWithId(R.id.nav_configuration)
+            navigation.go(MainPage.Profiles)
 
             snackbar(resources.getQuantityString(R.plurals.added, 1, 1)).show()
         }
@@ -315,92 +293,24 @@ class MainActivity : ThemedActivity(),
             .show()
     }
 
-    override fun onNavigationItemSelected(item: MenuItem): Boolean {
-        if (item.isChecked) {
-            binding.drawerLayout.closeDrawers()
-            return true
-        }
-        if (item.itemId == R.id.nav_faq || item.itemId == R.id.nav_tuiguang) {
-            binding.drawerLayout.closeDrawers()
-            return displayFragmentWithId(item.itemId)
-        }
-        if (!binding.drawerLayout.isDrawerOpen(GravityCompat.START)) {
-            return displayFragmentWithId(item.itemId)
-        }
-        pendingNavigationId = item.itemId
-        binding.drawerLayout.closeDrawers()
-        return true
-    }
-
-
-    @SuppressLint("CommitTransaction")
-    fun displayFragment(fragment: ToolbarFragment) {
-        if (fragment is ConfigurationFragment) {
-            binding.stats.allowShow = true
-            binding.fab.show()
-        } else if (!DataStore.showBottomBar) {
-            binding.stats.allowShow = false
-            binding.stats.performHide()
-            binding.fab.hide()
-        }
-        supportFragmentManager.beginTransaction()
-            .replace(R.id.fragment_holder, fragment)
-            .commitAllowingStateLoss()
-        binding.drawerLayout.closeDrawers()
-    }
-
-    fun displayFragmentWithId(@IdRes id: Int): Boolean {
-        when (id) {
-            R.id.nav_configuration -> {
-                displayFragment(ConfigurationFragment())
-            }
-
-            R.id.nav_group -> displayFragment(GroupFragment())
-            R.id.nav_route -> displayFragment(RouteFragment())
-            R.id.nav_settings -> displayFragment(SettingsFragment())
-            R.id.nav_traffic -> displayFragment(WebviewFragment())
-            R.id.nav_tools -> displayFragment(ToolsFragment())
-            R.id.nav_logcat -> displayFragment(LogcatFragment())
-            R.id.nav_faq -> {
-                launchCustomTab("https://matsuridayo.github.io/")
-                return false
-            }
-
-            R.id.nav_about -> displayFragment(AboutFragment())
-            R.id.nav_tuiguang -> {
-                launchCustomTab("https://neko-box.pages.dev/喵")
-                return false
-            }
-
-            else -> return false
-        }
-        navigation.menu.findItem(id).isChecked = true
-        return true
-    }
-
     private fun changeState(
         state: BaseService.State,
         msg: String? = null,
-        animate: Boolean = false,
     ) {
         DataStore.serviceState = state
 
-        binding.fab.changeState(state, DataStore.serviceState, animate)
-        binding.stats.changeState(state)
+        controls.update(state)
         if (msg != null) snackbar(getString(R.string.vpn_error, msg)).show()
     }
 
     override fun snackbarInternal(text: CharSequence): Snackbar {
         return Snackbar.make(binding.coordinator, text, Snackbar.LENGTH_LONG).apply {
-            if (binding.fab.isShown) {
-                anchorView = binding.fab
-            }
-            // TODO
+            if (controls.visible) anchorView = binding.snackbarAnchor
         }
     }
 
     override fun stateChanged(state: BaseService.State, profileName: String?, msg: String?) {
-        changeState(state, msg, true)
+        changeState(state, msg)
     }
 
     val connection = SagerConnection(SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_FOREGROUND, true)
@@ -425,7 +335,8 @@ class MainActivity : ThemedActivity(),
     // may NOT called when app is in background
     // ONLY do UI update here, write DB in bg process
     override fun cbSpeedUpdate(stats: SpeedDisplayData) {
-        binding.stats.updateSpeed(stats.txRateProxy, stats.rxRateProxy)
+        controls.tx = stats.txRateProxy
+        controls.rx = stats.rxRateProxy
     }
 
     override fun cbTrafficUpdate(data: TrafficData) {
@@ -447,6 +358,7 @@ class MainActivity : ThemedActivity(),
     override fun onPreferenceDataStoreChanged(store: PreferenceDataStore, key: String) {
         when (key) {
             Key.SERVICE_MODE -> onBinderDied()
+            Key.SHOW_BOTTOM_BAR -> navigation.showControls = DataStore.showBottomBar
             Key.PROXY_APPS, Key.BYPASS_MODE, Key.INDIVIDUAL -> {
                 if (DataStore.serviceState.canStop) {
                     snackbar(getString(R.string.need_reload)).setAction(R.string.apply) {
@@ -475,27 +387,17 @@ class MainActivity : ThemedActivity(),
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        when (keyCode) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> {
-                if (super.onKeyDown(keyCode, event)) return true
-                binding.drawerLayout.open()
-                navigation.requestFocus()
-            }
-
-            KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                if (binding.drawerLayout.isOpen) {
-                    binding.drawerLayout.close()
-                    return true
-                }
-            }
-        }
-
         if (super.onKeyDown(keyCode, event)) return true
-        if (binding.drawerLayout.isOpen) return false
-
-        val fragment =
-            supportFragmentManager.findFragmentById(R.id.fragment_holder) as? ToolbarFragment
-        return fragment != null && fragment.onKeyDown(keyCode, event)
+        return when {
+            keyCode == KeyEvent.KEYCODE_DPAD_LEFT && !navigation.drawerVisible -> {
+                navigation.open()
+                true
+            }
+            keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && navigation.drawerVisible -> {
+                navigation.close()
+                true
+            }
+            else -> false
+        }
     }
-
 }

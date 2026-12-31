@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "type": "naive",
+  "title": "Naïve",
+  "order": 90,
+  "editor": "naive",
+  "fieldOrder": [
+    "profileName",
+    "serverAddress",
+    "serverPort",
+    "serverUsername",
+    "serverPassword",
+    "serverProtocol",
+    "serverHeaders",
+    "serverSNI",
+    "serverCertificates",
+    "serverInsecureConcurrency",
+    "sUoT"
+  ]
+}

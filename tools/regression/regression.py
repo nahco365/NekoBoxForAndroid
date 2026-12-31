@@ -279,12 +279,22 @@ def run_device(args, report, apk):
     report.metadata["device_apk"] = "newly built APK" if apk else "existing installed APK (device-only run)"
     before = device.crash_markers()
     try:
+        if args.uiautomator2:
+            try:
+                import uiautomator2
+            except ImportError as exc:
+                raise Blocked("Install the optional uiautomator2 package to use --uiautomator2") from exc
+            device.ui_helper = uiautomator2.connect(serial)
+            report.metadata["ui_driver"] = "uiautomator2"
         if apk:
             device.set_connected(False)
             if not report.check("Install new test APK", lambda: device.install(apk)):
                 raise Blocked("APK update failed; existing app data retained")
         if not report.check("Open configuration screen", device.open_main):
             return
+        if args.group_switches:
+            if not report.check("Group switches and frame statistics", device.group_switches):
+                return
         if not report.check("Start proxy/VPN", lambda: device.set_connected(True)):
             return
         report.check("App URL connection test", device.url_test)
@@ -299,7 +309,9 @@ def run_device(args, report, apk):
             report.check(f"Cycle {index + 1}: URL test", device.url_test)
         for title, page in (("Group/subscription screen", "nav_group"), ("Routing screen", "nav_route"),
                             ("Settings screen", "nav_settings"), ("Tools screen", "nav_tools"), ("Log screen", "nav_logcat")):
-            report.check(title, lambda page=page: device.navigate(page))
+            displayed = report.check(title, lambda page=page: device.navigate(page))
+            if displayed and page == "nav_settings" and args.drawer_back:
+                report.check("Compose drawer and back stack", device.drawer_back)
         if args.wifi_reconnect:
             report.check("Wi-Fi reconnect", device.wifi_reconnect)
         else:
@@ -319,6 +331,8 @@ def run_device(args, report, apk):
                 raise RuntimeError(f"{sum(new.values())} new crash/ANR markers recorded")
             return "No new crash or ANR markers for the target test package"
         report.check("Crash and ANR scan", crashes)
+        if device.ui_helper is not None:
+            device.ui_helper.stop_uiautomator()
 
 
 def parse_args():
@@ -334,11 +348,15 @@ def parse_args():
     parser.add_argument("--proxy-port", type=int, default=1080, help="Compile host SOCKS5 port; zero disables proxy")
     parser.add_argument("--adb", default="adb")
     parser.add_argument("--serial")
+    parser.add_argument("--uiautomator2", action="store_true",
+                        help="Use the optional UIAutomator2 device helper for hierarchy dumps")
     parser.add_argument("--package", default=DEFAULT_PACKAGE)
     parser.add_argument("--mixed-port", type=int, default=2080, help="Device's configured mixed proxy port")
     parser.add_argument("--probe-url", default="https://www.gstatic.com/generate_204")
     parser.add_argument("--probe-status", type=int, default=204)
     parser.add_argument("--cycles", type=int, default=2)
+    parser.add_argument("--drawer-back", action="store_true", help="Check Compose drawer dismissal and return to profiles")
+    parser.add_argument("--group-switches", action="store_true", help="Measure six Compose tab switches and restore the original tab")
     parser.add_argument("--wifi-reconnect", action="store_true", help="Also temporarily disable and re-enable Wi-Fi")
     args = parser.parse_args()
     if not re.fullmatch(r"moe\.nb4a\.debug(?:\.[a-zA-Z0-9_]+)*", args.package):

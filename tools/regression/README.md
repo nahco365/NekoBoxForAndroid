@@ -15,3 +15,9 @@ tools\regression\run.bat
 只检查已安装版本、不重新编译时运行 `tools\regression\run.bat --device-only`。只做容器构建和单元测试时运行 `tools\regression\run.bat --build-only`。使用 `--wifi-reconnect` 会临时关闭再恢复 Wi-Fi，须使用 USB ADB。若手机的混合代理端口与默认的 2080 不同，加入 `--mixed-port 端口`。多台 ADB 设备时加入 `--serial 设备序列号`。代理端口可用 `--proxy-port 端口` 指定。
 
 应用的 UI 自动点击依赖 ADB 输入事件。部分 MIUI 设备还需打开开发者选项中的“USB 调试（安全设置）”。工具只操作指定的调试包，并在报告中明确列出未覆盖的协议组合、规则结果、订阅更新、备份恢复和长期稳定性。这些项目需要对应的测试节点、数据或更长时间的专项测试。
+
+如果 MIUI 的 `uiautomator dump` 在流量刷新时返回空界面，可在 Python 虚拟环境中安装 `uiautomator2`，然后运行 `tools\regression\run.bat --device-only --uiautomator2 --serial 设备序列号`。此选项会通过 ADB 启动辅助进程读取控件，结束时停止该辅助进程。默认仍使用系统自带的 UIAutomator。
+
+在 Compose 首页测试分组切换时加入 `--group-switches`。测试需要两个可见且名称不同的相邻分组，会往返切换三次并尝试恢复原分组。运行时不要操作屏幕。报告记录每次切换的帧数和最大 Vsync 间隔，不记录分组名称。通过表示能完成切换并读取帧统计，间隔可能包含空闲时间，不能单独用来判定流畅度。
+
+使用新版 Compose 侧边栏时可加入 `--drawer-back`。测试在设置页打开侧栏，第一次返回应收起侧栏并留在设置页，第二次返回应回到配置页。

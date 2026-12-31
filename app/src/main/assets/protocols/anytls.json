@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "type": "anytls",
+  "title": "AnyTLS",
+  "order": 130,
+  "editor": "anytls",
+  "fieldOrder": [
+    "name",
+    "serverAddress",
+    "serverPort",
+    "password",
+    "sni",
+    "allowInsecure",
+    "alpn",
+    "certificates",
+    "utlsFingerprint"
+  ]
+}

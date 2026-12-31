@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "type": "trojan-go",
+  "title": "Trojan Go",
+  "order": 70,
+  "editor": "trojan-go",
+  "fieldOrder": [
+    "profileName",
+    "serverAddress",
+    "serverPort",
+    "serverPassword",
+    "serverSNI",
+    "serverAllowInsecure",
+    "serverNetwork",
+    "serverEncryption",
+    "serverHost",
+    "serverPath",
+    "serverMethod",
+    "serverPassword1"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "type": "tuic",
+  "title": "TUIC",
+  "order": 110,
+  "editor": "tuic",
+  "fieldOrder": [
+    "profileName",
+    "serverAddress",
+    "serverPort",
+    "serverUsername",
+    "serverPassword",
+    "serverALPN",
+    "serverCertificates",
+    "serverUDPRelayMode",
+    "serverCongestionController",
+    "serverDisableSNI",
+    "serverSNI",
+    "serverReduceRTT",
+    "serverAllowInsecure"
+  ]
+}

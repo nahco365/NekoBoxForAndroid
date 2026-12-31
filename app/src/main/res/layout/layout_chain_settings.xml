@@ -37,4 +37,10 @@
 
     </com.simplecityapps.recyclerview_fastscroll.views.FastScrollRecyclerView>
 
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/chain_compose"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
 </LinearLayout>

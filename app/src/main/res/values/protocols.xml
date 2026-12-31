@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="protocol_templates">Protocol templates</string>
+    <string name="protocol_builtin">Built-in</string>
+    <string name="protocol_local">Local</string>
+    <string name="protocol_replace">Replace template</string>
+    <string name="protocol_preview">Review template</string>
+    <string name="protocol_invalid">Cannot import this file. Check the JSON format, editor, and 64 KiB size limit.</string>
+    <string name="protocol_remove">Remove this local template? Existing profiles are kept. Any built-in version will be restored.</string>
+    <string name="protocol_note">Only import trusted templates. The core must already support the specified outbound. Importing does not start a connection.</string>
+    <string name="protocol_save_failed">Could not save template changes.</string>
+    <string name="protocol_forms">Single outbound</string>
+    <string name="protocol_native">Dedicated editor</string>
+    <string name="protocol_export_note">Export saves the template definition without your profile data.</string>
+    <string name="protocol_confirm_import">Import template</string>
+</resources>

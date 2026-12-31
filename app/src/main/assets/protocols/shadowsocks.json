@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "type": "shadowsocks",
+  "title": "Shadowsocks",
+  "order": 30,
+  "editor": "shadowsocks",
+  "fieldOrder": [
+    "name",
+    "serverAddress",
+    "serverPort",
+    "method",
+    "password",
+    "pluginName",
+    "pluginConfig",
+    "sUoT"
+  ]
+}

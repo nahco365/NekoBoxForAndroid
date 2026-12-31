@@ -84,6 +84,12 @@ data class RuleEntity(
 
     @androidx.room.Dao
     interface Dao {
+        @Query("UPDATE rules SET userOrder = :position WHERE id = :id")
+        fun setPosition(id: Long, position: Long)
+
+        @Query("UPDATE rules SET enabled = :enabled WHERE id = :id")
+        fun setEnabled(id: Long, enabled: Boolean)
+
 
         @Query("SELECT * from rules WHERE (packages != '') AND enabled = 1")
         fun checkVpnNeeded(): List<RuleEntity>

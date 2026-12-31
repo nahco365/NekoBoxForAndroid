@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "type": "config",
+  "title": "@string/custom_config",
+  "order": 160,
+  "editor": "config",
+  "fieldOrder": [
+    "profileName",
+    "isOutboundOnly",
+    "serverConfig"
+  ]
+}

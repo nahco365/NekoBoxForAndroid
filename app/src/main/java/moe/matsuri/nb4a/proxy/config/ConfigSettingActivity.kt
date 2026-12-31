@@ -1,6 +1,13 @@
 package moe.matsuri.nb4a.proxy.config
 
 import android.os.Bundle
+import android.widget.Toast
+import androidx.preference.Preference
+import io.nekohasekai.sagernet.ui.protocol.OutboundTemplate
+import io.nekohasekai.sagernet.ui.protocol.ProtocolEditors
+import io.nekohasekai.sagernet.ui.protocol.TemplateDialog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.preference.PreferenceDataStore
 import androidx.preference.PreferenceFragmentCompat
 import io.nekohasekai.sagernet.Key
@@ -16,7 +23,38 @@ class ConfigSettingActivity :
 
     private val isOutboundOnlyKey = "isOutboundOnly"
 
-    override fun createEntity() = ConfigBean()
+    private val requested by lazy {
+        intent.getStringExtra(ProtocolEditors.EXTRA_TEMPLATE)?.let { ProtocolEditors.templates[it] }
+    }
+
+    override fun createEntity() = ConfigBean().apply {
+        requested?.let {
+            type = 1
+            config = it.initialJson()
+        }
+    }
+
+    private fun currentTemplate(): OutboundTemplate? {
+        if (!DataStore.profileCacheStore.getBoolean(isOutboundOnlyKey, false)) return null
+        val type = OutboundTemplate.typeOf(DataStore.serverConfig) ?: return null
+        return ProtocolEditors.templates[type]
+    }
+
+    override suspend fun saveAndExit() {
+        // A locally installed form must never block saving an existing raw outbound.
+        val template = requested?.takeIf { it.type == currentTemplate()?.type }
+        if (template != null) {
+            val values = runCatching { template.values(DataStore.serverConfig) }.getOrNull()
+            val invalid = template.fields.firstOrNull { values == null || !it.valid(values.getValue(it.path)) }
+            if (invalid != null) {
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(this@ConfigSettingActivity, invalid.label, Toast.LENGTH_SHORT).show()
+                }
+                return
+            }
+        }
+        super.saveAndExit()
+    }
 
     override fun ConfigBean.init() {
         // CustomBean to input
@@ -35,7 +73,17 @@ class ConfigSettingActivity :
     override fun onPreferenceDataStoreChanged(store: PreferenceDataStore, key: String) {
         if (key != Key.PROFILE_DIRTY) {
             DataStore.dirty = true
+            if (key == isOutboundOnlyKey || key == Key.SERVER_CONFIG) runOnUiThread { refreshForm() }
         }
+    }
+
+    private var form: Preference? = null
+
+    private fun refreshForm() {
+        val item = form ?: return
+        val template = currentTemplate()
+        item.isVisible = template != null
+        item.title = template?.title
     }
 
     private lateinit var editConfigPreference: EditConfigPreference
@@ -47,11 +95,34 @@ class ConfigSettingActivity :
         addPreferencesFromResource(R.xml.config_preferences)
 
         editConfigPreference = findPreference(Key.SERVER_CONFIG)!!
+        if (ProtocolEditors.templates.isEmpty()) return
+        form = Preference(requireContext()).apply {
+            order = editConfigPreference.order
+            setOnPreferenceClickListener {
+                TemplateDialog().show(parentFragmentManager, "protocolFields")
+                true
+            }
+        }
+        preferenceScreen.addPreference(checkNotNull(form))
+        parentFragmentManager.setFragmentResultListener("templateApplied", this) { _, _ ->
+            editConfigPreference.notifyChanged()
+        }
+        refreshForm()
+        if (savedInstanceState == null && requested != null && currentTemplate() != null) {
+            // Wait until the preference fragment transaction has completed.
+            requireActivity().window.decorView.post {
+                if (isAdded && !parentFragmentManager.isStateSaved &&
+                    parentFragmentManager.findFragmentByTag("protocolFields") == null) {
+                    TemplateDialog().show(parentFragmentManager, "protocolFields")
+                }
+            }
+        }
     }
 
     override fun onResume() {
         super.onResume()
 
+        refreshForm()
         if (::editConfigPreference.isInitialized) {
             editConfigPreference.notifyChanged()
         }

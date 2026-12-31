@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "type": "shadowtls",
+  "title": "ShadowTLS",
+  "order": 120,
+  "editor": "shadowtls",
+  "fieldOrder": [
+    "name",
+    "serverAddress",
+    "serverPort",
+    "version",
+    "password",
+    "sni",
+    "alpn",
+    "certificates",
+    "allowInsecure",
+    "utlsFingerprint"
+  ]
+}

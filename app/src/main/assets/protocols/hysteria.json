@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "type": "hysteria",
+  "title": "Hysteria",
+  "order": 100,
+  "editor": "hysteria",
+  "fieldOrder": [
+    "profileName",
+    "protocolVersion",
+    "serverAddress",
+    "serverPorts",
+    "serverObfs",
+    "serverAuthType",
+    "serverPassword",
+    "serverProtocol",
+    "serverSNI",
+    "serverALPN",
+    "serverCertificates",
+    "serverAllowInsecure",
+    "serverUploadSpeed",
+    "serverDownloadSpeed",
+    "serverStreamReceiveWindow",
+    "serverConnectionReceiveWindow",
+    "serverDisableMtuDiscovery",
+    "hopInterval"
+  ]
+}

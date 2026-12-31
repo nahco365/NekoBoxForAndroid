@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "type": "wireguard",
+  "title": "WireGuard",
+  "order": 150,
+  "editor": "wireguard",
+  "fieldOrder": [
+    "name",
+    "serverAddress",
+    "serverPort",
+    "localAddress",
+    "privateKey",
+    "peerPublicKey",
+    "peerPreSharedKey",
+    "mtu",
+    "reserved"
+  ]
+}

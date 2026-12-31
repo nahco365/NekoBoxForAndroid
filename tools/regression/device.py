@@ -49,6 +49,7 @@ class Device:
         self.serial = serial
         self.package = package
         self.uid = None
+        self.ui_helper = None
 
     def call(self, *args, timeout=30):
         return adb_output(self.adb, "-s", self.serial, *args, timeout=timeout)
@@ -95,6 +96,11 @@ class Device:
         raise RuntimeError("Timed out waiting for the proxy service to change state")
 
     def tree(self):
+        if self.ui_helper is not None:
+            try:
+                return ET.fromstring(self.ui_helper.dump_hierarchy())
+            except Exception as exc:
+                raise RuntimeError("UIAutomator2 hierarchy unavailable") from exc
         path = f"/data/local/tmp/nb4a-regression-{uuid.uuid4().hex}.xml"
         try:
             self.shell("uiautomator", "dump", path, timeout=25)
@@ -165,10 +171,12 @@ class Device:
                 raise RuntimeError("App toolbar is not visible")
             buttons = [n for n in toolbar.iter("node") if n.get("class") == "android.widget.ImageButton"
                        and n.get("clickable") == "true"]
-            if not buttons:
+            button = self.node(toolbar, "open_drawer")
+            if button is None and buttons:
+                button = buttons[0]
+            if button is None:
                 raise RuntimeError("Navigation drawer button is not visible")
-            # The drawer button is the first/leftmost toolbar image button.
-            self.tap_node(buttons[0])
+            self.tap_node(button)
             tree = self.wait_ui(lambda t: self.node(t, page) is not None)
             menu_item = self.node(tree, page)
         title = next((n.get("text") for n in menu_item.iter("node") if n.get("text")), "")
@@ -184,6 +192,19 @@ class Device:
                 ) and self.node(t, page) is None
             self.wait_ui(has_title)
         return "Screen displayed"
+
+    def drawer_back(self):
+        tree = self.wait_ui(lambda t: self.node(t, "open_drawer") is not None)
+        self.tap_node(self.node(tree, "open_drawer"))
+        self.wait_ui(lambda t: self.node(t, "nav_settings") is not None)
+        self.shell("input", "keyevent", "KEYCODE_BACK")
+        self.wait_ui(lambda t: self.node(t, "open_drawer") is not None
+                     and self.node(t, "nav_settings") is None
+                     and self.node(t, "action_misc") is None)
+        self.shell("input", "keyevent", "KEYCODE_BACK")
+        self.wait_ui(lambda t: self.node(t, "action_misc") is not None
+                     and self.node(t, "fab") is not None)
+        return "First back closed the drawer, second returned to profiles"
 
     def set_connected(self, connected):
         state = self.state()
@@ -211,19 +232,88 @@ class Device:
                          and self.node(t, "stats").get("enabled") == "true")
         return state
 
+    @staticmethod
+    def visible_text(node):
+        # Compose buttons expose their label on a child in the accessibility tree.
+        return " ".join(part.get("text", "") for part in node.iter("node")).strip()
+
+    def group_switches(self):
+        """Exercise only the Compose tabs. Keep private group labels out of reports."""
+        def tabs(tree):
+            bar = self.node(tree, "group_tab")
+            if bar is None:
+                return {}
+            result = {}
+            for node in bar.iter("node"):
+                if node.get("selected") != "true" and node.get("clickable") != "true":
+                    continue
+                label = self.visible_text(node)
+                bounds = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
+                if not label or len(bounds) != 4 or bounds[2] - bounds[0] < 48:
+                    continue
+                if label in result:
+                    raise Blocked("Visible group names must be unique for the switch test")
+                result[label] = node
+            return result
+
+        def selected(items):
+            return next((key for key, n in items.items() if n.get("selected") == "true"), None)
+
+        def switch(target):
+            items = tabs(self.tree())
+            if selected(items) == target:
+                return
+            if target not in items:
+                raise Blocked("Requested adjacent tab is no longer visible")
+            self.tap_node(items[target])
+            time.sleep(1.15)
+            self.wait_ui(lambda t: selected(tabs(t)) == target and
+                         self.node(t, "configuration_list") is not None, timeout=8)
+
+        time.sleep(2)
+        items = tabs(self.tree())
+        initial = selected(items)
+        if initial is None or len(items) < 2:
+            raise Blocked("Two visible Compose group tabs are required")
+        index = list(items).index(initial)
+        other = list(items)[index + 1 if index + 1 < len(items) else index - 1]
+        gaps, counts, normal_gaps = [], [], []
+
+        def max_gap(times):
+            ordered = sorted(set(times))
+            if len(ordered) < 2:
+                raise Blocked("Insufficient frame statistics")
+            return round(max(b - a for a, b in zip(ordered, ordered[1:])) / 1e6)
+
+        try:
+            for target in [other, initial] * 3:
+                self.shell("dumpsys", "gfxinfo", self.package, "reset")
+                switch(target)
+                stats = self.shell("dumpsys", "gfxinfo", self.package, "framestats")
+                frames = [tuple(map(int, row.split(",")[:3])) for row in stats.splitlines()
+                          if re.match(r"^\d+,\d+,\d+,", row)]
+                vsync = {ts for _, _, ts in frames if ts > 0}
+                counts.append(len(vsync))
+                gaps.append(max_gap(vsync))
+                normal_gaps.append(max_gap(ts for flags, _, ts in frames if flags == 0 and ts > 0))
+        finally:
+            switch(initial)
+        return (f"6 switches, original tab restored. Distinct Vsync timestamps {counts}, "
+                f"max gaps (ms) all flags {gaps}, flag 0 only {normal_gaps}")
+
     def url_test(self):
         self.open_main()
         tree = self.wait_ui(lambda t: self.node(t, "stats") is not None
                             and self.node(t, "stats").get("enabled") == "true"
                             and self.node(t, "status") is not None)
-        previous = self.node(tree, "status").get("text", "")
+        previous = self.visible_text(self.node(tree, "status"))
         self.tap_node(self.node(tree, "status"))
         observed = {"changed": False}
         def completed(t):
             status = self.node(t, "status")
             if status is None:
                 return False
-            text = status.get("text", "")
+            text = self.visible_text(status)
             if text != previous:
                 observed["changed"] = True
             return observed["changed"] and bool(re.search(r"\d+\s*(?:ms|毫秒)", text, re.I))
@@ -231,7 +321,7 @@ class Device:
             result = self.wait_ui(completed, timeout=20)
         except Blocked as exc:
             raise Blocked("App URL result could not be read from MIUI UI automation") from exc
-        text = self.node(result, "status").get("text", "")
+        text = self.visible_text(self.node(result, "status"))
         latency = re.search(r"(\d+)\s*(?:ms|毫秒)", text, re.I).group(1)
         return f"App connection test succeeded ({latency} ms)"
 

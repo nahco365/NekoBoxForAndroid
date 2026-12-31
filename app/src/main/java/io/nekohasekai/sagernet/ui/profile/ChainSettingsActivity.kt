@@ -13,6 +13,20 @@ import androidx.activity.result.component1
 import androidx.activity.result.component2
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.*
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
+import io.nekohasekai.sagernet.ui.compose.NekoTheme
 import androidx.preference.PreferenceFragmentCompat
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -27,6 +41,7 @@ import io.nekohasekai.sagernet.databinding.LayoutProfileBinding
 import io.nekohasekai.sagernet.fmt.internal.ChainBean
 import io.nekohasekai.sagernet.ktx.*
 import io.nekohasekai.sagernet.ui.ProfileSelectActivity
+import io.nekohasekai.sagernet.ui.compose.RowDrag
 import moe.matsuri.nb4a.Protocols.getProtocolColor
 
 class ChainSettingsActivity : ProfileSettingsActivity<ChainBean>(R.layout.layout_chain_settings) {
@@ -56,6 +71,8 @@ class ChainSettingsActivity : ProfileSettingsActivity<ChainBean>(R.layout.layout
     lateinit var configurationList: RecyclerView
     lateinit var configurationAdapter: ProxiesAdapter
     lateinit var layoutManager: LinearLayoutManager
+    private var chainVersion by mutableStateOf(0)
+    private var chainMoved = false
 
     @SuppressLint("InlinedApi")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,6 +84,11 @@ class ChainSettingsActivity : ProfileSettingsActivity<ChainBean>(R.layout.layout
         configurationList.layoutManager = layoutManager
         configurationAdapter = ProxiesAdapter()
         configurationList.adapter = configurationAdapter
+        configurationList.isVisible = false
+        findViewById<ComposeView>(R.id.chain_compose).apply {
+            isVisible = true
+            setContent { NekoTheme { ChainComposeEditor() } }
+        }
 
         ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
             ItemTouchHelper.UP or ItemTouchHelper.DOWN, ItemTouchHelper.START
@@ -118,6 +140,73 @@ class ChainSettingsActivity : ProfileSettingsActivity<ChainBean>(R.layout.layout
         }
     }
 
+    @Composable
+    private fun ChainComposeEditor() {
+        val profiles = remember(chainVersion) { proxyList.toList() }
+        // A chain may use the same proxy more than once. Track each occurrence.
+        val keys = remember(profiles.size) { MutableList(profiles.size) { it } }
+        val list = rememberLazyListState()
+        val drag = remember(list) { RowDrag(list) }
+        Column(Modifier.fillMaxSize().padding(12.dp)) {
+            Button(onClick = { replacing = 0; selectProfileForAdd.launch(Intent(this@ChainSettingsActivity, ProfileSelectActivity::class.java)) }) {
+                Text(getString(R.string.add_profile))
+            }
+            LazyColumn(
+                state = list,
+                modifier = Modifier.fillMaxSize().then(
+                    drag.gesture(
+                        enabled = true,
+                        move = { from, to ->
+                            moveChain(from, to).also { moved ->
+                                if (moved) keys.add(to, keys.removeAt(from))
+                            }
+                        },
+                        commit = ::commitChainMove,
+                        keyAt = { keys.getOrNull(it) },
+                    )
+                ),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                itemsIndexed(profiles, key = { index, _ -> keys[index] }) { index, profile ->
+                    Card(drag.item(keys[index]).fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Text(profile.displayName(), style = MaterialTheme.typography.titleMedium)
+                                Text(profile.displayType(), style = MaterialTheme.typography.bodySmall)
+                            }
+                            TextButton(onClick = {
+                                replacing = index + 1
+                                selectProfileForAdd.launch(Intent(this@ChainSettingsActivity, ProfileSelectActivity::class.java).apply {
+                                    putExtra(ProfileSelectActivity.EXTRA_SELECTED, profile)
+                                })
+                            }) { Text("编辑") }
+                            TextButton(onClick = {
+                                proxyList.removeAt(index)
+                                DataStore.dirty = true
+                                chainVersion++
+                            }) {
+                                Text(getString(R.string.delete))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun moveChain(from: Int, to: Int): Boolean {
+        if (from !in proxyList.indices || to !in proxyList.indices || from == to) return false
+        proxyList.add(to, proxyList.removeAt(from))
+        chainMoved = true
+        chainVersion++
+        return true
+    }
+
+    private fun commitChainMove() {
+        if (chainMoved) DataStore.dirty = true
+        chainMoved = false
+    }
+
     inner class ProxiesAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
         suspend fun reload() {
@@ -131,6 +220,7 @@ class ChainSettingsActivity : ProfileSettingsActivity<ChainBean>(R.layout.layout
             }
             onMainDispatcher {
                 notifyDataSetChanged()
+                chainVersion++
             }
         }
 
@@ -227,9 +317,11 @@ class ChainSettingsActivity : ProfileSettingsActivity<ChainBean>(R.layout.layout
                         if (replacing != 0) {
                             proxyList[replacing - 1] = profile
                             configurationAdapter.notifyItemChanged(replacing)
+                            chainVersion++
                         } else {
                             proxyList.add(profile)
                             configurationAdapter.notifyItemInserted(proxyList.size)
+                            chainVersion++
                         }
                     }
                 }

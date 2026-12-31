@@ -2,6 +2,7 @@
 
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
     id("androidx.room")
 }
@@ -20,6 +21,7 @@ android {
     buildFeatures {
         buildConfig = true
         viewBinding = true
+        compose = true
         aidl = true
     }
     namespace = "io.nekohasekai.sagernet"
@@ -51,10 +53,9 @@ dependencies {
     implementation("androidx.constraintlayout:constraintlayout:2.2.2")
     // Navigation 2.10 requires API 24; keep Android 6 (API 23) support.
     //noinspection GradleDependency
-    implementation("androidx.navigation:navigation-fragment-ktx:2.9.8")
-    // Navigation 2.10 requires API 24; keep Android 6 (API 23) support.
-    //noinspection GradleDependency
-    implementation("androidx.navigation:navigation-ui-ktx:2.9.8")
+    implementation("androidx.navigation:navigation-compose:2.9.8")
+    implementation("androidx.fragment:fragment-compose:1.9.1")
+    implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.preference:preference-ktx:1.2.1")
     implementation("androidx.appcompat:appcompat:1.8.0")
     // WorkManager 2.12 requires API 24; keep Android 6 (API 23) support.
@@ -74,7 +75,10 @@ dependencies {
 
     implementation("com.squareup.okhttp3:okhttp:5.5.0")
     implementation("org.yaml:snakeyaml:2.7")
-    implementation("com.github.daniel-stoneuk:material-about-library:3.1.2")
+    implementation(platform("androidx.compose:compose-bom:2025.10.01"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
     implementation("com.jakewharton:process-phoenix:3.0.0")
     implementation("com.esotericsoftware:kryo:5.7.1")
     implementation("com.google.guava:guava:33.7.2-android")

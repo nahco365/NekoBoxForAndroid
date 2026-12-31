@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "type": "ssh",
+  "title": "SSH",
+  "order": 140,
+  "editor": "ssh",
+  "fieldOrder": [
+    "profileName",
+    "serverAddress",
+    "serverPort",
+    "serverUsername",
+    "serverAuthType",
+    "serverPassword",
+    "serverPrivateKey",
+    "serverPassword1",
+    "serverCertificates"
+  ]
+}

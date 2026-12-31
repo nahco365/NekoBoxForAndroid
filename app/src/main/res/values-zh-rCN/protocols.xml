@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="protocol_templates">协议模板</string>
+    <string name="protocol_builtin">内置</string>
+    <string name="protocol_local">本地</string>
+    <string name="protocol_replace">替换模板</string>
+    <string name="protocol_preview">预览模板</string>
+    <string name="protocol_invalid">无法导入文件，请检查 JSON 格式、编辑器和 64 KiB 大小限制。</string>
+    <string name="protocol_remove">移除此本地模板？已有节点会保留，如有内置版本则自动恢复。</string>
+    <string name="protocol_note">请仅导入可信来源的模板。内核必须已支持对应出站类型，导入不会发起连接。</string>
+    <string name="protocol_save_failed">无法保存模板更改。</string>
+    <string name="protocol_forms">单出站表单</string>
+    <string name="protocol_native">专用编辑器</string>
+    <string name="protocol_export_note">导出仅保存模板定义，不含节点数据。</string>
+    <string name="protocol_confirm_import">导入模板</string>
+</resources>

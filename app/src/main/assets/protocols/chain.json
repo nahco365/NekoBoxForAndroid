@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "type": "chain",
+  "title": "@string/proxy_chain",
+  "order": 170,
+  "editor": "chain",
+  "fieldOrder": [
+    "profileName"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "type": "socks",
+  "title": "SOCKS5 (JSON)",
+  "defaults": { "version": "5", "server_port": 1080 },
+  "fields": [
+    { "path": "server", "label": "Server", "kind": "text", "required": true },
+    { "path": "server_port", "label": "Port", "kind": "port", "required": true },
+    { "path": "username", "label": "Username", "kind": "text" },
+    { "path": "password", "label": "Password", "kind": "secret" }
+  ]
+}

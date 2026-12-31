@@ -1,0 +1,5 @@
+# Refresh the UI build command on an existing Android toolchain image.
+ARG BASE_IMAGE=nb4a-go127:1.27.5
+FROM ${BASE_IMAGE}
+COPY build-in-container.sh /usr/local/bin/nb4a-build
+RUN sed -i 's/\r$//' /usr/local/bin/nb4a-build && chmod +x /usr/local/bin/nb4a-build && bash -n /usr/local/bin/nb4a-build

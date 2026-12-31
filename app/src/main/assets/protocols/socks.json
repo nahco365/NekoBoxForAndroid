@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "type": "socks",
+  "title": "SOCKS",
+  "order": 10,
+  "editor": "socks",
+  "fieldOrder": [
+    "profileName",
+    "serverProtocol",
+    "serverAddress",
+    "serverPort",
+    "serverUsername",
+    "serverPassword",
+    "sUoT"
+  ]
+}

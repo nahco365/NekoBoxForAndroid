@@ -90,6 +90,9 @@ data class ProxyGroup(
 
     @androidx.room.Dao
     interface Dao {
+        @Query("UPDATE proxy_groups SET userOrder = :position WHERE id = :id")
+        fun setPosition(id: Long, position: Long)
+
 
         @Query("SELECT * FROM proxy_groups ORDER BY userOrder")
         fun allGroups(): List<ProxyGroup>

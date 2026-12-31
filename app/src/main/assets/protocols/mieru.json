@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "type": "mieru",
+  "title": "Mieru",
+  "order": 80,
+  "editor": "mieru",
+  "fieldOrder": [
+    "profileName",
+    "serverAddress",
+    "serverPort",
+    "serverProtocol",
+    "serverUsername",
+    "serverPassword",
+    "serverMTU"
+  ]
+}

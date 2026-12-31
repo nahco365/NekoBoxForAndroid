@@ -6,13 +6,34 @@ import androidx.preference.PreferenceDataStore
 open class RoomPreferenceDataStore(private val kvPairDao: KeyValuePair.Dao) :
     PreferenceDataStore() {
 
-    fun getBoolean(key: String) = kvPairDao[key]?.boolean
-    fun getFloat(key: String) = kvPairDao[key]?.float
-    fun getInt(key: String) = kvPairDao[key]?.long?.toInt()
-    fun getLong(key: String) = kvPairDao[key]?.long
-    fun getString(key: String) = kvPairDao[key]?.string
-    fun getStringSet(key: String) = kvPairDao[key]?.stringSet
-    fun reset() = kvPairDao.reset()
+    // Preference inflation reads each key repeatedly on the UI thread.
+    private val snapshot = ThreadLocal<MutableMap<String, KeyValuePair>>()
+
+    fun withReadSnapshot(block: () -> Unit) {
+        if (snapshot.get() != null) return block()
+        snapshot.set(kvPairDao.all().associateByTo(mutableMapOf()) { it.key })
+        try {
+            block()
+        } finally {
+            snapshot.remove()
+        }
+    }
+
+    private fun read(key: String): KeyValuePair? {
+        val values = snapshot.get() ?: return kvPairDao[key]
+        return values[key]
+    }
+
+    fun getBoolean(key: String) = read(key)?.boolean
+    fun getFloat(key: String) = read(key)?.float
+    fun getInt(key: String) = read(key)?.long?.toInt()
+    fun getLong(key: String) = read(key)?.long
+    fun getString(key: String) = read(key)?.string
+    fun getStringSet(key: String) = read(key)?.stringSet
+    fun reset() {
+        kvPairDao.reset()
+        snapshot.get()?.clear()
+    }
 
     override fun getBoolean(key: String, defValue: Boolean) = getBoolean(key) ?: defValue
     override fun getFloat(key: String, defValue: Float) = getFloat(key) ?: defValue
@@ -70,6 +91,10 @@ open class RoomPreferenceDataStore(private val kvPairDao: KeyValuePair.Dao) :
 
     private val listeners = HashSet<OnPreferenceDataStoreChangeListener>()
     private fun fireChangeListener(key: String) {
+        snapshot.get()?.let { values ->
+            val updated = kvPairDao[key]
+            if (updated == null) values.remove(key) else values[key] = updated
+        }
         val listeners = synchronized(listeners) {
             listeners.toList()
         }
