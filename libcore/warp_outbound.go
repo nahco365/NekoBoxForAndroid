@@ -33,9 +33,14 @@ type warpOutbound struct {
 	via        N.Dialer
 	options    warpOptions
 	mu         sync.Mutex
-	connecting chan struct{}
+	connecting *warpAttempt
 	session    *usque.Session
 	reset      context.CancelFunc
+}
+
+type warpAttempt struct {
+	done chan struct{}
+	err  error
 }
 
 func newWarp(ctx context.Context, _ adapter.Router, _ log.ContextLogger, tag string, opts warpOptions) (adapter.Outbound, error) {
@@ -72,17 +77,22 @@ func (w *warpOutbound) connect(ctx context.Context) (N.Dialer, error) {
 	if w.connecting == nil {
 		life, reset := context.WithCancel(w.ctx)
 		w.reset = reset
-		w.connecting = make(chan struct{})
+		attempt := &warpAttempt{done: make(chan struct{})}
+		w.connecting = attempt
 		go func() {
 			session, err := w.start(life)
 			w.mu.Lock()
 			defer w.mu.Unlock()
-			if err != nil || life.Err() != nil {
+			if err == nil {
+				err = life.Err()
+			}
+			if err != nil {
+				attempt.err = err
 				reset()
 			} else {
 				w.session = session
 			}
-			close(w.connecting)
+			close(attempt.done)
 			w.connecting = nil
 		}()
 	}
@@ -93,11 +103,14 @@ func (w *warpOutbound) connect(ctx context.Context) (N.Dialer, error) {
 		return nil, ctx.Err()
 	case <-w.ctx.Done():
 		return nil, net.ErrClosed
-	case <-ready:
+	case <-ready.done:
+		if ready.err != nil {
+			return nil, ready.err
+		}
 		w.mu.Lock()
 		defer w.mu.Unlock()
 		if w.session == nil {
-			return nil, errors.New("warp: unavailable account or endpoint")
+			return nil, errors.New("warp: network changed")
 		}
 		return w.session, nil
 	}

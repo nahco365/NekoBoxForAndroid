@@ -41,25 +41,37 @@ func (s Settings) Start(ctx context.Context, data []byte, via N.Dialer) (*Sessio
 		return nil, invalidDevice
 	}
 	life, cancel := context.WithCancel(ctx)
-	results := make(chan *Tunnel, s.Connections)
+	type result struct {
+		link *Tunnel
+		err  error
+	}
+	results := make(chan result, s.Connections)
 	for i := 0; i < s.Connections; i++ {
-		go func() { t, _ := s.Connect(life, data, via); results <- t }()
+		go func() { t, err := s.Connect(life, data, via); results <- result{t, err} }()
 	}
 	var links []*Tunnel
+	var failure error
 	for i := 0; i < s.Connections; i++ {
-		if t := <-results; t != nil {
-			links = append(links, t)
+		r := <-results
+		if r.err != nil {
+			failure = r.err
+		} else {
+			links = append(links, r.link)
 		}
 	}
 	if life.Err() != nil || len(links) == 0 {
 		cancel()
-		return nil, errors.New("warp: MASQUE connection failed")
+		if failure != nil {
+			return nil, failure
+		}
+		return nil, life.Err()
 	}
 	session, err := startStack(life, cancel, addresses, s.MTU, links)
 	if err != nil {
 		cancel()
+		return nil, errors.New("warp: network stack initialization failed")
 	}
-	return session, err
+	return session, nil
 }
 
 func startStack(ctx context.Context, cancel context.CancelFunc, addresses []netip.Prefix, mtu uint32, links []*Tunnel) (*Session, error) {
