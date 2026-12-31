@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -65,6 +66,7 @@ internal fun CompactProfilesScreen(
     actions: ProfileActions,
     toggle: () -> Unit,
     test: () -> Unit,
+    onScrollChanged: (Boolean) -> Unit,
     exitCompact: () -> Unit
 ) {
     var drawerOpen by remember { mutableStateOf(false) }
@@ -149,7 +151,10 @@ internal fun CompactProfilesScreen(
                     }
                 }
                 Box(Modifier.weight(1f)) {
-                    ProfilesScreen(model, controls, actions, compact = true, compactScrolled = { listScrolled = it })
+                    ProfilesScreen(model, controls, actions, compact = true, compactScrolled = {
+                        listScrolled = it
+                        onScrollChanged(it)
+                    })
                 }
             }
             Box(Modifier.align(Alignment.BottomCenter).zIndex(5f)) {
@@ -364,20 +369,23 @@ internal fun ProfilesScreen(model: ProfileCatalog, controls: ConnectionState?, a
         }
         Column {
             if (groups.size > 1 && !compact) {
+                val colors = MaterialTheme.colorScheme
                 PrimaryScrollableTabRow(
                     selectedTabIndex = pager.currentPage.coerceIn(groups.indices),
                     modifier = Modifier.fillMaxWidth().testTag(prefix + "group_tab"),
-                    edgePadding = 4.dp,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    indicator = {
-                        TabRowDefaults.PrimaryIndicator(Modifier.tabIndicatorOffset(
-                            pager.currentPage.coerceIn(groups.indices), matchContentSize = true),
-                            color = MaterialTheme.colorScheme.onPrimary)
-                    }
+                    edgePadding = 0.dp,
+                    containerColor = colors.surface,
+                    contentColor = colors.onSurface,
+                    divider = {},
+                    indicator = {}
                 ) {
                     groups.forEachIndexed { index, group ->
-                        Tab(selected = pager.currentPage == index,
+                        val selected = pager.currentPage == index
+                        Tab(selected = selected,
+                            modifier = Modifier.clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp))
+                                .background(if (selected) colors.primary else colors.surface),
+                            selectedContentColor = colors.onPrimary,
+                            unselectedContentColor = colors.onSurface,
                             onClick = { scope.launch { pager.animateScrollToPage(index) } },
                             text = { Text(group.displayName(), maxLines = 1, overflow = TextOverflow.Ellipsis) })
                     }

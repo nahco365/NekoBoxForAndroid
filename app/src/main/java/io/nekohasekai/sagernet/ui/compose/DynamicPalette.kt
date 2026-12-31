@@ -2,6 +2,7 @@
 
 package io.nekohasekai.sagernet.ui.compose
 
+import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.annotation.StringRes
@@ -41,13 +42,17 @@ internal fun dynamicPalette(style: PaletteStyle): ColorScheme {
     val configuration = LocalConfiguration.current
     val seed = context.getColor(android.R.color.system_accent1_500)
     return remember(context, configuration, seed, dark, style) {
-        if (style == PaletteStyle.SYSTEM) {
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        } else {
-            generatedPalette(style, seed, dark)
-        }
+        dynamicPalette(context, style, dark)
     }
 }
+
+@RequiresApi(Build.VERSION_CODES.S)
+internal fun dynamicPalette(context: Context, style: PaletteStyle, dark: Boolean): ColorScheme =
+    if (style == PaletteStyle.SYSTEM) {
+        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else {
+        generatedPalette(style, context.getColor(android.R.color.system_accent1_500), dark)
+    }
 
 internal fun generatedPalette(style: PaletteStyle, seed: Int, dark: Boolean): ColorScheme {
     val source = Hct.fromInt(seed)

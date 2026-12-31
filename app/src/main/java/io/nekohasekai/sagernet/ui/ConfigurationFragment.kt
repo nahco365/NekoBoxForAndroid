@@ -1,10 +1,6 @@
 package io.nekohasekai.sagernet.ui
 
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.graphics.toArgb
-import io.nekohasekai.sagernet.ui.compose.LocalDynamicColors
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.lifecycleScope
 import io.nekohasekai.sagernet.ui.compose.NekoTheme
@@ -107,7 +103,7 @@ class ConfigurationFragment @JvmOverloads constructor(
             toolbar.inflateMenu(R.menu.add_profile_menu)
             ProtocolEditors.attach(requireContext(), checkNotNull(toolbar.menu.findItem(R.id.action_add).subMenu), viewLifecycleOwner)
             toolbar.setOnMenuItemClickListener(this)
-            if (DataStore.activeCompactMode) toolbar.visibility = View.GONE
+            if (DataStore.activeCompactMode) view.findViewById<View>(R.id.appbar).visibility = View.GONE
         } else {
             toolbar.setTitle(titleRes)
             toolbar.setNavigationIcon(R.drawable.ic_navigation_close)
@@ -158,23 +154,11 @@ class ConfigurationFragment @JvmOverloads constructor(
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 NekoTheme {
-                    if (LocalDynamicColors.current) {
-                        val colors = MaterialTheme.colorScheme
-                        LaunchedEffect(colors) {
-                            val tint = colors.onPrimary.toArgb()
-                            toolbar.setBackgroundColor(colors.primary.toArgb())
-                            toolbar.setTitleTextColor(tint)
-                            toolbar.navigationIcon?.mutate()?.setTint(tint)
-                            toolbar.overflowIcon?.mutate()?.setTint(tint)
-                            for (i in 0 until toolbar.menu.size()) {
-                                toolbar.menu.getItem(i).icon?.mutate()?.setTint(tint)
-                            }
-                        }
-                    }
                     if (DataStore.activeCompactMode) CompactProfilesScreen(
                         catalog, main?.controls, actions,
                         toggle = { main?.toggleService() },
                         test = { main?.testConnection() },
+                        onScrollChanged = { main?.navigation?.compactScrolled = it },
                         exitCompact = {
                             DataStore.compactMode = false
                             if (main != null) {

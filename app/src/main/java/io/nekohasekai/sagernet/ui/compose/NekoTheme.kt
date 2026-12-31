@@ -1,5 +1,6 @@
 package io.nekohasekai.sagernet.ui.compose
 
+import android.content.Context
 import android.os.Build
 import android.view.ContextThemeWrapper
 import androidx.compose.runtime.CompositionLocalProvider
@@ -42,21 +43,25 @@ fun NekoTheme(content: @Composable () -> Unit) {
             if (draft == null) view.context
             else ContextThemeWrapper(view.context, Theme.getTheme(draft.manual))
         }
-        val primary = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, "NekoTheme")
-        val surface = MaterialColors.getColor(context, MaterialR.attr.colorSurface, "NekoTheme")
-        val defaults = if (MaterialColors.isColorLight(surface)) lightColorScheme() else darkColorScheme()
-        defaults.copy(
-            primary = Color(primary),
-            onPrimary = if (MaterialColors.isColorLight(primary)) Color.Black else Color.White,
-            primaryContainer = Color(primary).copy(alpha = 0.22f).compositeOver(Color(surface)),
-            onPrimaryContainer = defaults.onSurface,
-            surfaceContainerLow = defaults.onSurface.copy(alpha = 0.05f).compositeOver(Color(surface)),
-            surface = Color(surface),
-            background = Color(surface)
-        )
+        manualPalette(context)
     }
     // Keep the same composition when switching between manual and dynamic colors.
     CompositionLocalProvider(LocalDynamicColors provides dynamic, LocalThemePreview provides preview) {
         MaterialTheme(colorScheme = colors, content = content)
     }
+}
+
+internal fun manualPalette(context: Context): androidx.compose.material3.ColorScheme {
+    val primary = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, "NekoTheme")
+    val surface = MaterialColors.getColor(context, MaterialR.attr.colorSurface, "NekoTheme")
+    val defaults = if (MaterialColors.isColorLight(surface)) lightColorScheme() else darkColorScheme()
+    return defaults.copy(
+        primary = Color(primary),
+        onPrimary = if (MaterialColors.isColorLight(primary)) Color.Black else Color.White,
+        primaryContainer = Color(primary).copy(alpha = 0.22f).compositeOver(Color(surface)),
+        onPrimaryContainer = defaults.onSurface,
+        surfaceContainerLow = defaults.onSurface.copy(alpha = 0.05f).compositeOver(Color(surface)),
+        surface = Color(surface),
+        background = Color(surface)
+    )
 }

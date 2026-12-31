@@ -7,12 +7,12 @@ import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePadding
-import com.google.android.material.appbar.AppBarLayout
+import androidx.compose.ui.graphics.toArgb
 import com.google.android.material.snackbar.Snackbar
-import io.nekohasekai.sagernet.R
+import io.nekohasekai.sagernet.database.DataStore
+import io.nekohasekai.sagernet.ui.compose.PaletteStyle
+import io.nekohasekai.sagernet.ui.compose.dynamicPalette
+import io.nekohasekai.sagernet.ui.compose.manualPalette
 import io.nekohasekai.sagernet.utils.Theme
 
 abstract class ThemedActivity : AppCompatActivity {
@@ -22,6 +22,13 @@ abstract class ThemedActivity : AppCompatActivity {
     var themeResId = 0
     var uiMode = 0
     open val isDialog = false
+    internal val windowPalette by lazy {
+        if (Build.VERSION.SDK_INT >= 31 && Theme.dynamicColorsEnabled) {
+            val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            dynamicPalette(this, PaletteStyle.from(DataStore.dynamicPalette), night == Configuration.UI_MODE_NIGHT_YES)
+        } else manualPalette(this)
+    }
+    internal val systemBars by lazy { SystemBars(window) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (!isDialog) {
@@ -38,18 +45,8 @@ abstract class ThemedActivity : AppCompatActivity {
 
         uiMode = resources.configuration.uiMode
 
-        if (Build.VERSION.SDK_INT >= 35) {
-            ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { _, insets ->
-                val top = insets.getInsets(WindowInsetsCompat.Type.systemBars()).top
-                findViewById<AppBarLayout>(R.id.appbar)?.apply {
-                    updatePadding(top = top)
-//                Logs.w("appbar $top")
-                }
-//            findViewById<NavigationView>(R.id.nav_view)?.apply {
-//                updatePadding(top = top)
-//            }
-                insets
-            }
+        if (!isDialog) {
+            systemBars.update(windowPalette.primary.toArgb(), windowPalette.surface.toArgb())
         }
     }
 
