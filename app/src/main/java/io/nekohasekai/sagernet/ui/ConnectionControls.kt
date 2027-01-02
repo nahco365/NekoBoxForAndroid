@@ -4,6 +4,7 @@ import android.text.format.Formatter
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -140,15 +141,16 @@ internal fun ConnectionControls(state: ConnectionState, toggle: () -> Unit, test
             },
         contentAlignment = Alignment.TopCenter
     ) {
-        // Catch taps behind the speed labels and across the full tablet width.
-        // The airplane and status buttons above this layer keep their own gestures.
+        // One ripple for both rows, including the latency badge and tablet margins.
+        // Only the airplane above this layer handles its own taps.
         if (progress > .42f) {
+            val testLabel = stringResource(R.string.connection_test)
             Spacer(
                 Modifier.matchParentSize()
                     .padding(top = 10.dp)
                     .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .clearAndSetSemantics { }
-                    .clickable(enabled = open && !state.testing, onClick = test)
+                    .semantics { contentDescription = testLabel }
+                    .clickable(enabled = open && !state.testing, role = Role.Button, onClick = test)
             )
         }
         Column(
@@ -189,7 +191,7 @@ internal fun ConnectionControls(state: ConnectionState, toggle: () -> Unit, test
                 }
             }
             if (progress > .68f) {
-                DockStatus(state, prefix, open, test, Modifier.graphicsLayer {
+                DockStatus(state, prefix, Modifier.graphicsLayer {
                     alpha = progress.phase(.68f, 1f)
                     translationY = -12.dp.toPx() * (1 - alpha)
                 })
@@ -211,7 +213,7 @@ private fun DockSpeed(rate: Long, upload: Boolean, modifier: Modifier) {
 }
 
 @Composable
-private fun DockStatus(state: ConnectionState, prefix: String, open: Boolean, test: () -> Unit, modifier: Modifier) {
+private fun DockStatus(state: ConnectionState, prefix: String, modifier: Modifier) {
     val foreground = MaterialTheme.colorScheme.onPrimary
     val latency = state.latency
     val status = when {
@@ -220,18 +222,20 @@ private fun DockStatus(state: ConnectionState, prefix: String, open: Boolean, te
         latency != null -> stringResource(R.string.dock_success)
         else -> stringResource(R.string.vpn_connected)
     }
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        TextButton(onClick = test, enabled = open && !state.testing,
-            modifier = Modifier.fillMaxWidth().testTag(prefix + "status")) {
-            Text(status, color = foreground, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false))
-            if (latency != null && !state.testing && !state.failed) {
-                Spacer(Modifier.width(24.dp))
-                Surface(shape = CircleShape, color = foreground.copy(alpha = .12f)) {
-                    Text("$latency ms", Modifier.padding(horizontal = 14.dp, vertical = 3.dp),
-                        color = foreground, maxLines = 1)
-                }
-            }
+    Row(
+        modifier.fillMaxWidth().height(48.dp).testTag(prefix + "status")
+            .padding(ButtonDefaults.TextButtonContentPadding),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val labelStyle = MaterialTheme.typography.labelLarge
+        Text(status, color = foreground, style = labelStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false))
+        if (latency != null && !state.testing && !state.failed) {
+            Spacer(Modifier.width(24.dp))
+            Text("$latency ms", Modifier.background(foreground.copy(alpha = .12f), CircleShape)
+                .padding(horizontal = 14.dp, vertical = 3.dp),
+                color = foreground, style = labelStyle, maxLines = 1)
         }
     }
 }

@@ -1,0 +1,7 @@
+Material Icons by Google
+https://github.com/google/material-design-icons
+Licensed under the Apache License, Version 2.0. See Apache-2.0.txt.
+
+The Material Icons used by this application are packaged as Android vector
+drawables. The location_on artwork uses Android path syntax and theme tinting.
+This notice applies to Google Material Icons only, not to the NekoBox logo.

@@ -382,12 +382,16 @@ class MainActivity : ThemedActivity(),
         }
     }
 
+    private val scenes = io.nekohasekai.sagernet.automation.SceneClient()
+
     override fun onStart() {
         connection.updateConnectionId(SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_FOREGROUND)
         super.onStart()
+        scenes.update(this)
     }
 
     override fun onStop() {
+        scenes.close()
         connection.updateConnectionId(SagerConnection.CONNECTION_ID_MAIN_ACTIVITY_BACKGROUND)
         super.onStop()
     }

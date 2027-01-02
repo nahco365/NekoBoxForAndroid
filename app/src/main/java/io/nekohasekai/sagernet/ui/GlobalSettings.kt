@@ -8,6 +8,7 @@ import io.nekohasekai.sagernet.CONNECTION_TEST_URL
 import io.nekohasekai.sagernet.DEFAULT_DIRECT_DNS
 import io.nekohasekai.sagernet.Key
 import io.nekohasekai.sagernet.R
+import io.nekohasekai.sagernet.database.DataStore
 
 internal enum class SettingKind { Toggle, Choice, Text, Theme, Config }
 
@@ -59,8 +60,8 @@ internal val settingsSections = listOf(
             icon = R.drawable.ic_baseline_layers_24),
     ),
     R.string.cag_route to listOfNotNull(
-        GlobalSetting(Key.PROXY_APPS, R.string.proxied_apps, SettingKind.Toggle,
-            "false", icon = R.drawable.ic_navigation_apps, summary = R.string.proxied_apps_summary),
+        if (DataStore.activeCompactMode) GlobalSetting(Key.PROXY_APPS, R.string.proxied_apps, SettingKind.Toggle,
+            "false", icon = R.drawable.ic_navigation_apps, summary = R.string.proxied_apps_summary) else null,
         GlobalSetting(Key.BYPASS_LAN, R.string.route_opt_bypass_lan, SettingKind.Toggle,
             "false", icon = R.drawable.ic_baseline_legend_toggle_24),
         GlobalSetting(Key.BYPASS_LAN_IN_CORE, R.string.bypass_lan_in_core, SettingKind.Toggle,

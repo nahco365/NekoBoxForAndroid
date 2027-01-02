@@ -11,6 +11,9 @@ import io.nekohasekai.sagernet.Action
 import io.nekohasekai.sagernet.BootReceiver
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
+import io.nekohasekai.sagernet.automation.SceneClient
+import io.nekohasekai.sagernet.automation.REFRESH
+import io.nekohasekai.sagernet.automation.OPEN_NODE
 import io.nekohasekai.sagernet.aidl.ISagerNetService
 import io.nekohasekai.sagernet.aidl.ISagerNetServiceCallback
 import io.nekohasekai.sagernet.bg.proto.ProxyInstance
@@ -43,6 +46,7 @@ class BaseService {
     interface ExpectedException
 
     class Data internal constructor(private val service: Interface) {
+        private val scenes = SceneClient()
         var state = State.Stopped
         var proxy: ProxyInstance? = null
         var notification: ServiceNotification? = null
@@ -51,6 +55,7 @@ class BaseService {
             when (intent.action) {
                 Intent.ACTION_SHUTDOWN -> service.persistStats()
                 Action.RELOAD -> service.reload()
+                REFRESH -> scenes.update(service as Context)
                 // Action.SWITCH_WAKE_LOCK -> runOnDefaultDispatcher { service.switchWakeLock() }
                 PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -86,6 +91,8 @@ class BaseService {
             if (state == s && msg == null) return
             state = s
             DataStore.serviceState = s
+            if (s == State.Connected) scenes.update(service as Context)
+            if (s == State.Stopped) scenes.close()
             binder.stateChanged(s, msg)
         }
     }
@@ -315,6 +322,15 @@ class BaseService {
             DataStore.baseService = this
 
             val data = data
+            val requested = intent?.getLongExtra(OPEN_NODE, 0L) ?: 0L
+            if (requested > 0 && requested != DataStore.selectedProxy &&
+                SagerDatabase.proxyDao.getById(requested) != null) {
+                DataStore.selectedProxy = requested
+                if (data.state.canStop) {
+                    stopRunner(true)
+                    return Service.START_NOT_STICKY
+                }
+            }
             if (data.state != State.Stopped) return Service.START_NOT_STICKY
             val profile = SagerDatabase.proxyDao.getById(DataStore.selectedProxy)
             this as Context
@@ -330,6 +346,7 @@ class BaseService {
             if (!data.closeReceiverRegistered) {
                 val filter = IntentFilter().apply {
                     addAction(Action.RELOAD)
+                    addAction(REFRESH)
                     addAction(Intent.ACTION_SHUTDOWN)
                     addAction(Action.CLOSE)
                     // addAction(Action.SWITCH_WAKE_LOCK)

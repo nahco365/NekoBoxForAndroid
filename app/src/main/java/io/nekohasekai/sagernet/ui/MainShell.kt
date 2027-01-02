@@ -1,5 +1,7 @@
 package io.nekohasekai.sagernet.ui
 
+import android.content.Intent
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
@@ -35,6 +37,8 @@ internal enum class MainPage(val route: String, val title: Int, val icon: Int, v
     Profiles("nav_configuration", R.string.menu_configuration, R.drawable.ic_action_description),
     Groups("nav_group", R.string.menu_group, R.drawable.ic_baseline_view_list_24),
     Rules("nav_route", R.string.menu_route, R.drawable.ic_maps_directions),
+    Apps("nav_apps", R.string.proxied_apps, R.drawable.ic_navigation_apps),
+    Automation("nav_automation", R.string.scene_title, R.drawable.ic_baseline_location_on_24),
     Settings("nav_settings", R.string.settings, R.drawable.ic_action_settings),
     Logs("nav_logcat", R.string.menu_log, R.drawable.ic_baseline_bug_report_24),
     Dashboard("nav_traffic", R.string.menu_dashboard, R.drawable.ic_baseline_transform_24),
@@ -110,6 +114,8 @@ internal fun MainActivity.MainShell(
             navigate = { page ->
                 scope.launch { drawer.close() }
                 when {
+                    page == MainPage.Apps -> context.startActivity(Intent(context, AppManagerActivity::class.java))
+                    page == MainPage.Automation -> context.startActivity(Intent(context, AutomationActivity::class.java))
                     page.link != null -> context.launchCustomTab(page.link)
                     controller.currentDestination?.route == page.route -> Unit
                     page.route == home -> controller.popBackStack(home, false)
