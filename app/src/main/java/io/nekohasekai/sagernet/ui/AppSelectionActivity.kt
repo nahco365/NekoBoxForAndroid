@@ -45,6 +45,7 @@ abstract class AppSelectionActivity(private val proxyMode: Boolean) : ThemedActi
     private var apps by mutableStateOf(emptyList<Entry>())
     private var selected by mutableStateOf(emptySet<Int>())
     private var bypass by mutableStateOf(false)
+    private var proxyEnabled by mutableStateOf(false)
     private var loading by mutableStateOf(true)
     private var packages: String
         get() = if (proxyMode) DataStore.individual else DataStore.routePackages
@@ -61,7 +62,7 @@ abstract class AppSelectionActivity(private val proxyMode: Boolean) : ThemedActi
             setDisplayHomeAsUpEnabled(true)
         }
         if (proxyMode) {
-            if (!DataStore.proxyApps) DataStore.proxyApps = true
+            proxyEnabled = DataStore.proxyApps
             bypass = DataStore.bypass
         }
         window.decorView.composePage { AppSelector() }
@@ -117,13 +118,15 @@ abstract class AppSelectionActivity(private val proxyMode: Boolean) : ThemedActi
             if (proxyMode) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(R.string.off, R.string.route_proxy, R.string.bypass_apps).forEachIndexed { i, title ->
-                        FilterChip(selected = i == (if (bypass) 2 else 1), onClick = {
+                        FilterChip(selected = i == (if (!proxyEnabled) 0 else if (bypass) 2 else 1), onClick = {
                             if (i == 0) {
                                 DataStore.proxyApps = false
                                 finish()
                             } else {
                                 bypass = i == 2
                                 DataStore.bypass = bypass
+                                proxyEnabled = true
+                                DataStore.proxyApps = true
                             }
                         }, label = { Text(stringResource(title)) })
                     }

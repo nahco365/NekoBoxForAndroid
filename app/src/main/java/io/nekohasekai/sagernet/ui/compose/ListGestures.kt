@@ -52,6 +52,7 @@ internal class RowDrag(private val list: LazyListState) {
         enabled: Boolean,
         move: (Int, Int) -> Boolean,
         commit: () -> Unit,
+        rowKey: Any? = null,
         keyAt: (Int) -> Any?
     ): Modifier {
         val reorder by rememberUpdatedState(move)
@@ -61,6 +62,7 @@ internal class RowDrag(private val list: LazyListState) {
 
         LaunchedEffect(key) {
             val id = key ?: return@LaunchedEffect
+            if (rowKey != null && rowKey != id) return@LaunchedEffect
             var previousFrame = 0L
             while (true) {
                 val frame = withFrameNanos { it }
@@ -113,7 +115,7 @@ internal class RowDrag(private val list: LazyListState) {
             }
         }
 
-        return Modifier.pointerInput(this) {
+        return Modifier.pointerInput(this, rowKey) {
             coroutineScope {
                 fun finishWithAnimation() {
                     if (key == null || finishing) return
@@ -127,7 +129,8 @@ internal class RowDrag(private val list: LazyListState) {
                         onDragStart = { point ->
                             if (key != null) return@detectDragGesturesAfterLongPress
                             list.layoutInfo.visibleItemsInfo.find {
-                                allowed(it.index) == it.key && point.y >= it.offset && point.y < it.offset + it.size
+                                allowed(it.index) == it.key && if (rowKey != null) it.key == rowKey
+                                else point.y >= it.offset && point.y < it.offset + it.size
                             }?.let {
                                 key = it.key
                                 top = it.offset.toFloat()
@@ -151,7 +154,7 @@ internal class RowDrag(private val list: LazyListState) {
                     // Pointer input can be cancelled before the child animation starts.
                     // Commit and clear the session here as a last line of defence.
                     val id = key
-                    if (id != null && !finishing) {
+                    if (id != null && (rowKey == null || id == rowKey) && !finishing) {
                         finishing = true
                         try {
                             saveOnce(save)

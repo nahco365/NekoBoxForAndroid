@@ -37,6 +37,9 @@ class BootReceiver : BroadcastReceiver() {
             else -> Build.VERSION.SDK_INT < 24 || SagerNet.user.isUserUnlocked
         } && DataStore.selectedProxy > 0
 
-        if (doStart) SagerNet.startService()
+        val scenes = io.nekohasekai.sagernet.automation.SceneStore.read()
+        if (doStart && !(scenes.boot && scenes.mode == io.nekohasekai.sagernet.automation.Mode.ALWAYS)) {
+            SagerNet.startService()
+        }
     }
 }

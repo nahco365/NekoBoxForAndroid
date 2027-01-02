@@ -79,7 +79,7 @@ internal class ProfileCatalog(
     }
 
     private var selectionRead: Job? = null
-    private fun refreshSelection() {
+    fun refreshSelection() {
         selectionRead?.cancel()
         selectionRead = scope.launch {
             val values = withContext(Dispatchers.IO) {

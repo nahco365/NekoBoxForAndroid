@@ -470,6 +470,7 @@ private fun List<Int>.tabBounds(page: Float): Pair<Int, Int> {
 internal fun ProfilesScreen(model: ProfileCatalog, controls: ConnectionState?, actions: ProfileActions,
     compactMotion: GroupMotion? = null, compactScrolled: (Boolean) -> Unit = {}) {
     val groups = model.groups
+    LaunchedEffect(controls?.service) { model.refreshSelection() }
     val prefix = LocalContext.current.packageName + ":id/"
     val colors = MaterialTheme.colorScheme
     val listBackground = colors.surfaceContainerLow
